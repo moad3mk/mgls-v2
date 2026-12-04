@@ -2206,9 +2206,16 @@ function startDashboardApi(){
         res.writeHead(403);return res.end(JSON.stringify({error:"حسابك غير مخوّل للوصول إلى رومات السيرفر."}));
       }
       const guilds=[];
+      if(!client.guilds.cache.size){
+        throw new Error("البوت غير موجود في أي سيرفر أو لم تكتمل مزامنة Discord بعد.");
+      }
       for(const guild of client.guilds.cache.values()){
-        const channels=await guild.channels.fetch().catch(()=>null);
-        if(!channels)continue;
+        let channels;
+        try{
+          channels=await guild.channels.fetch();
+        }catch(channelError){
+          throw new Error("فشل جلب قنوات السيرفر "+guild.name+": "+String(channelError?.message||channelError).slice(0,180));
+        }
         const items=channels.filter(ch=>ch&&!ch.isThread()&&(ch.type===ChannelType.GuildText||ch.type===ChannelType.GuildAnnouncement))
           .sort((a,b)=>a.position-b.position).map(ch=>({id:ch.id,name:ch.name,category:ch.parent?.name||null}));
         guilds.push({id:guild.id,name:guild.name,channels:items});
