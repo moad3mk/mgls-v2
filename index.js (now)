@@ -1,6 +1,7 @@
 
 require("dotenv").config();
 const fs = require("node:fs");
+const http = require("node:http");
 const {
   Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder,
   ChannelType, PermissionFlagsBits, EmbedBuilder, ActionRowBuilder,
@@ -1738,6 +1739,9 @@ client.on("messageCreate",async message=>{
 
 client.once("clientReady",async()=>{
   console.log("Moad-support online: "+client.user.tag);
+  startDashboardApi();
+  loadDashboardSettings().then(()=>console.log("Dashboard settings loaded from Supabase")).catch(err=>console.error("Dashboard settings load error:",err.message));
+  setInterval(()=>loadDashboardSettings().catch(err=>console.error("Dashboard settings sync error:",err.message)),15000);
 
   for(const guild of client.guilds.cache.values()){
     await cacheGuildInvites(guild);
@@ -2123,6 +2127,102 @@ client.on("interactionCreate",async i=>{
     }
   }
 });
+
+
+const DASHBOARD_ORIGIN="https://moad3mk.github.io";
+const SUPABASE_URL=process.env.SUPABASE_URL;
+const SUPABASE_SERVICE_KEY=process.env.SUPABASE_SERVICE_ROLE_KEY;
+const SUPABASE_PUBLIC_KEY=process.env.SUPABASE_ANON_KEY||process.env.SUPABASE_PUBLISHABLE_KEY;
+
+function applyDashboardConfig(config){
+  if(!config||typeof config!=="object")return;
+  const map={
+    normalTicketClaimRoles:"normalTicketClaimRoles",adminTicketClaimRoles:"adminTicketClaimRoles",
+    warningCommandRoles:"warningCommandRoles",warningDecisionRoles:"warningDecisionRoles",
+    managers:"managers",staff:"staff",applicationDecisionRoles:"applicationDecisionRoles",
+    acceptedRole:"accepted",tiktokDecisionRoles:"tiktokDecisionRoles",tiktokAcceptedRole:"tiktokAcceptedRole",
+    attendanceRoles:"attendanceRoles",warningRoles:"warningRoles",dismissalKeepRoles:"dismissalKeepRoles",
+    blacklistRole:"blacklistRole",ticket:"ticket",apps:"apps",applicationsInbox:"applicationsInbox",
+    adminTicket:"adminTicket",attendanceChannel:"attendanceChannel",suggestions:"suggestions",
+    tiktokInbox:"tiktokInbox",genderPanel:"genderPanel",tiktokPanel:"tiktokPanel",
+    warningAnnouncement:"warningAnnouncement",joinLeaveLog:"joinLeaveLog"
+  };
+  for(const [setting,key] of Object.entries(map)){
+    if(config[setting]===undefined)continue;
+    const value=config[setting];
+    if(Array.isArray(C[key]))C[key]=Array.isArray(value)?value.map(String):value?[String(value)]:[];
+    else if(key==="staff")C[key]=Array.isArray(value)?String(value[0]||""):String(value||"");
+    else C[key]=Array.isArray(value)?String(value[0]||""):String(value??"");
+  }
+}
+
+async function loadDashboardSettings(){
+  if(!SUPABASE_URL||!SUPABASE_SERVICE_KEY)return false;
+  const response=await fetch(SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/bot_settings?id=eq.main&select=config",{
+    headers:{apikey:SUPABASE_SERVICE_KEY,Authorization:"Bearer "+SUPABASE_SERVICE_KEY}
+  });
+  if(!response.ok)throw new Error("Supabase settings fetch failed: "+response.status+" "+(await response.text()).slice(0,300));
+  const rows=await response.json();
+  if(rows[0]?.config)applyDashboardConfig(rows[0].config);
+  return true;
+}
+
+async function verifyDashboardAdmin(token){
+  if(!SUPABASE_URL||!SUPABASE_SERVICE_KEY||!SUPABASE_PUBLIC_KEY)throw new Error("Dashboard API is missing Supabase environment variables.");
+  const userResponse=await fetch(SUPABASE_URL.replace(/\/$/,"")+"/auth/v1/user",{
+    headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+token}
+  });
+  if(!userResponse.ok)return false;
+  const user=await userResponse.json();
+  const adminResponse=await fetch(SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/dashboard_admins?user_id=eq."+encodeURIComponent(user.id)+"&select=user_id&limit=1",{
+    headers:{apikey:SUPABASE_SERVICE_KEY,Authorization:"Bearer "+SUPABASE_SERVICE_KEY}
+  });
+  if(!adminResponse.ok)throw new Error("Could not verify dashboard administrator.");
+  return (await adminResponse.json()).length>0;
+}
+
+function startDashboardApi(){
+  const server=http.createServer(async(req,res)=>{
+    const origin=req.headers.origin||"";
+    if(origin===DASHBOARD_ORIGIN){
+      res.setHeader("Access-Control-Allow-Origin",DASHBOARD_ORIGIN);
+      res.setHeader("Vary","Origin");
+      res.setHeader("Access-Control-Allow-Headers","Authorization, Content-Type");
+      res.setHeader("Access-Control-Allow-Methods","GET, OPTIONS");
+    }
+    res.setHeader("Content-Type","application/json; charset=utf-8");
+    if(req.method==="OPTIONS"){res.writeHead(204);return res.end();}
+    const url=new URL(req.url,"http://localhost");
+    if(req.method==="GET"&&url.pathname==="/health"){
+      res.writeHead(200);return res.end(JSON.stringify({ok:true,service:"majlis-dashboard-api"}));
+    }
+    if(req.method!=="GET"||url.pathname!=="/api/channels"){
+      res.writeHead(404);return res.end(JSON.stringify({error:"Not found"}));
+    }
+    try{
+      const token=(req.headers.authorization||"").replace(/^Bearer\s+/i,"").trim();
+      if(!token){res.writeHead(401);return res.end(JSON.stringify({error:"سجّل الدخول أولاً."}));}
+      if(!await verifyDashboardAdmin(token)){
+        res.writeHead(403);return res.end(JSON.stringify({error:"حسابك غير مخوّل للوصول إلى رومات السيرفر."}));
+      }
+      const guilds=[];
+      for(const guild of client.guilds.cache.values()){
+        const channels=await guild.channels.fetch().catch(()=>null);
+        if(!channels)continue;
+        const items=channels.filter(ch=>ch&&!ch.isThread()&&(ch.type===ChannelType.GuildText||ch.type===ChannelType.GuildAnnouncement))
+          .sort((a,b)=>a.position-b.position).map(ch=>({id:ch.id,name:ch.name,category:ch.parent?.name||null}));
+        guilds.push({id:guild.id,name:guild.name,channels:items});
+      }
+      res.writeHead(200);return res.end(JSON.stringify({guilds}));
+    }catch(error){
+      console.error("Dashboard API error:",error);
+      res.writeHead(500);return res.end(JSON.stringify({error:"حدث خطأ أثناء جلب رومات Discord."}));
+    }
+  });
+  const port=Number(process.env.PORT)||3000;
+  server.listen(port,"0.0.0.0",()=>console.log("Dashboard API listening on port "+port));
+  return server;
+}
 
 (async()=>{
   const rest=new REST({version:"10"}).setToken(TOKEN);
