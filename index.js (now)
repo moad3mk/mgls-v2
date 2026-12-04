@@ -14,7 +14,7 @@ if (!TOKEN || !CLIENT_ID) throw new Error("Set DISCORD_TOKEN and CLIENT_ID in en
 const C = {
   ticket:"1572379773789802516", apps:"1572379768522014770",
   applicationsInbox:"1572379769780314123", adminTicket:"1576015693927686185",
-  staff:"1572711098074013887", accepted:"1573739553859313754",
+  staff:"1572711098074013887", accepted:["1573739553859313754"],
   normalTicketClaimRoles:["1573739553859313754"],
   managers:["1573647208329248891","1525782623941558373"],
   adminTicketClaimRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
@@ -37,7 +37,7 @@ const C = {
     "1576349155868020867"
   ],
 
-  tiktokAcceptedRole:"1576603722610507776",
+  tiktokAcceptedRole:["1576603722610507776"],
 
   // روم لوحة الحضور
   attendanceChannel:"1578294201819594904",
@@ -1076,7 +1076,7 @@ async function decide(i,yes,id){
     if(!m)return i.followUp({content:"العضو غير موجود في السيرفر.",ephemeral:true});
 
     try{
-      await m.roles.add([C.staff,C.accepted],"قبول تقديم الإدارة");
+      await m.roles.add([C.staff,...C.accepted],"قبول تقديم الإدارة");
     }catch(err){
       console.error(err);
       return i.followUp({
