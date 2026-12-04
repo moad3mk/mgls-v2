@@ -2203,7 +2203,7 @@ function startDashboardApi(){
     }
     if(req.method==="GET"&&url.pathname==="/api/attendance-stats"){
       try{
-        const token=(req.headers.authorization||"").replace(/^Bearer\\s+/i,"").trim();
+        const token=(req.headers.authorization||"").replace(/^Bearer\s+/i,"").trim();
         if(!token){res.writeHead(401);return res.end(JSON.stringify({error:"سجّل الدخول أولاً."}));}
         if(!await verifyDashboardAdmin(token)){res.writeHead(403);return res.end(JSON.stringify({error:"حسابك غير مخوّل."}));}
         res.writeHead(200);return res.end(JSON.stringify({sessions:Object.values(db.attendance.sessions||{}),completed:db.attendance.completed||[],events:(db.attendance.events||[]).slice(-20000),serverTime:Date.now()}));
