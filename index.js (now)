@@ -2182,7 +2182,11 @@ async function verifyStatsAccess(token){
       .filter(identity=>identity.provider==="discord")
       .flatMap(identity=>[identity.identity_data?.sub,identity.identity_data?.provider_id])
   ].filter(Boolean).map(String);
-  if(discordIdentityIds.includes("1557174616865243298"))return true;
+  if(discordIdentityIds.some(id=>[
+    "1557174616865243298",
+    "1202347747836186678",
+    "538404025448529946"
+  ].includes(id)))return true;
   const headers={apikey:SUPABASE_SERVICE_KEY,Authorization:"Bearer "+SUPABASE_SERVICE_KEY};
   const uid=encodeURIComponent(user.id);
   const adminResponse=await fetch(SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/dashboard_admins?user_id=eq."+uid+"&select=user_id&limit=1",{headers});
