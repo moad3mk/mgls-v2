@@ -11,7 +11,8 @@ h1{font-size:24px;margin:0}.sub,.muted{color:var(--muted);font-size:13px}.brand{
 button,input,select{font:inherit;border:1px solid var(--line);border-radius:12px;background:#0f172a;color:var(--text);padding:11px 13px}
 button{cursor:pointer;background:var(--purple);border:0;font-weight:700}.ghost{background:#202b45;border:1px solid var(--line)}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
-.card{background:linear-gradient(145deg,#18223b,#111a2d);border:1px solid var(--line);border-radius:18px;padding:17px;min-width:0}\n.metricCard{aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}.metricCard .metric{text-align:center;margin-top:0}
+.card{background:linear-gradient(145deg,#18223b,#111a2d);border:1px solid var(--line);border-radius:18px;padding:17px;min-width:0}
+.metricCard{aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}.metricCard .metric{text-align:center;margin-top:0}
 .metric{font-size:25px;font-weight:800;margin-top:9px;direction:ltr;text-align:right}.label{color:var(--muted);font-size:13px}
 .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0}
 h2{font-size:17px;margin:0 0 13px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:650px}th,td{padding:12px 10px;border-bottom:1px solid var(--line);text-align:right;font-size:13px}th{color:#b9c6df;font-weight:700}
@@ -60,7 +61,8 @@ const tz='Africa/Tripoli';
 function key(t){return new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));}
 function localDate(){return key(Date.now());}
 function dateBounds(k){const [y,m,d]=k.split('-').map(Number);const start=new Date(Date.UTC(y,m-1,d)-2*3600000).getTime();return [start,start+86400000];}
-function memberName(id){return payload.memberNames?.[id]||id||"غير معروف";}\nfunction fmt(ms){ms=Math.max(0,ms||0);const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000);return h+' س '+m+' د';}
+function memberName(id){return payload.memberNames?.[id]||id||"غير معروف";}
+function fmt(ms){ms=Math.max(0,ms||0);const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000);return h+' س '+m+' د';}
 function clock(t){return t?new Intl.DateTimeFormat('ar-LY',{timeZone:tz,dateStyle:'short',timeStyle:'short'}).format(new Date(t)):'—';}
 function durationForDay(s,start,end,now){const a=Number(s.startedAt),b=Number(s.endedAt||now);return Math.max(0,Math.min(b,end)-Math.max(a,start));}
 function eventCount(type,userId,start,end){return payload.events.filter(e=>e.type===type&&e.userId===userId&&e.timestamp>=start&&e.timestamp<end).length;}
