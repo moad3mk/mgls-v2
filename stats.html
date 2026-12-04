@@ -76,7 +76,8 @@ function aggregate(day,filter){
   const duration=relevant.reduce((n,x)=>n+durationForDay(x,start,end,now),0);
   const messages=eventCount('message',id,start,end);
   const times=eventCount('time',id,start,end);
-  const warningsReceived=eventCount('warning_received',id,start,end);\n  const warningsIssued=eventCount('warning',id,start,end);
+  const warningsReceived=eventCount('warning_received',id,start,end);
+  const warningsIssued=eventCount('warning',id,start,end);
   const voice=payload.events.filter(e=>e.type==='voice'&&e.userId===id).reduce((n,e)=>{
    const a=Number(e.startAt||e.timestamp-e.durationMs),b=Number(e.timestamp);
    return n+Math.max(0,Math.min(b,end)-Math.max(a,start));
@@ -122,7 +123,7 @@ async function enter(session){
  $('userName').textContent=session.user?.user_metadata?.full_name||'حساب Discord';
  $('day').value=localDate();await load();setInterval(load,15000);
 }
-$('loginBtn').onclick=async()=>{const {error}=await sb.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.href.split('?')[0],scopes:'identify'}});if(error)$('loginError').textContent=error.message;};
+$('loginBtn').onclick=async()=>{const button=$('loginBtn');button.disabled=true;$('loginError').textContent='جارٍ فتح تسجيل الدخول بواسطة Discord...';try{const {data,error}=await sb.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.href.split('?')[0].split('#')[0],scopes:'identify',skipBrowserRedirect:true}});if(error)throw error;if(!data?.url)throw new Error('لم يرجع Discord رابط تسجيل الدخول.');location.assign(data.url);}catch(error){$('loginError').textContent='تعذر بدء تسجيل الدخول: '+(error.message||error);button.disabled=false;}};
 $('logoutBtn').onclick=async()=>{await sb.auth.signOut();location.reload();};
 $('refreshBtn').onclick=load;$('day').onchange=render;$('memberFilter').onchange=render;
 const {data:{session}}=await sb.auth.getSession();if(session)await enter(session);
