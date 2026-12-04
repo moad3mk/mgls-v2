@@ -76,6 +76,7 @@ db.attendance ||= {};
 db.attendance.sessions ||= {};
 db.attendance.completed ||= [];
 db.attendancePanelMessageId ||= null;
+db.attendance.events ||= [];
 
 function save(){
   fs.writeFileSync(FILE,JSON.stringify(db,null,2));
@@ -218,85 +219,11 @@ function getSessionWarnings(session){
   return Number(session.warningCount)||0;
 }
 
-function getSessionDescription(session,userId){
-  const start=Math.floor(session.startedAt/1000);
-  const duration=Date.now()-session.startedAt;
-  const voice=getSessionVoiceMs(session);
-
-  const timeCommands=session.timeCommands||[];
-  const warningCommands=session.warningCommands||[];
-
-  const recentTime=timeCommands.slice(-2).reverse().map(x=>
-    `• <t:${Math.floor(x.timestamp/1000)}:t> — ${x.targetId?`العضو: <@${x.targetId}>`:"بدون عضو مستهدف"}`
-  );
-
-  const recentWarnings=warningCommands.slice(-2).reverse().map(x=>
-    `• <t:${Math.floor(x.timestamp/1000)}:t> — ${x.targetId?`العضو: <@${x.targetId}>`:"بدون عضو مستهدف"}`
-  );
-
-  return [
-    `**الإداري:** <@${userId}>`,
-    `**بداية الدوام:** <t:${start}:F>`,
-    `**مدة الدوام:** ${formatDuration(duration)}`,
-    `**عدد الرسائل:** ${session.messageCount||0}`,
-    `**النشاط الصوتي:** ${formatDuration(voice)}`,
-    `**التحذيرات التي تلقاها:** ${getSessionWarnings(session)}`,
-    "",
-    `**أمر تايم:** ${session.timeCount||0} مرة`,
-    ...(recentTime.length?recentTime:["• لا يوجد استخدام مسجل خلال الدوام"]),
-    "",
-    `**أمر ت:** ${session.warningCommandCount||0} مرة`,
-    ...(recentWarnings.length?recentWarnings:["• لا يوجد استخدام مسجل خلال الدوام"])
-  ].join("\n");
-}
-
 function attendanceEmbed(){
   const sessions=Object.entries(db.attendance.sessions||{});
-  const embed=new EmbedBuilder()
-    .setColor(0x5865f2)
-    .setTitle("📋 لوحة الحضور والانصراف")
-    .setDescription(
-      "سجّل دخولك عند بداية دوامك، وسجّل خروجك عند الانتهاء.\n"+
-      "يتم تحديث الإحصائيات تلقائياً كل دقيقة."
-    )
-    .setTimestamp();
-
-  if(!sessions.length){
-    embed.addFields({
-      name:"🟢 الإداريون المسجلون حالياً",
-      value:"لا يوجد إداري مسجل الدخول حالياً."
-    });
-  }else{
-    // Discord يسمح بحد أقصى 1024 حرفاً لقيمة كل حقل و6000 حرف لمجموع الـ Embed.
-    // نقسم بيانات الحضور إلى حقول صغيرة بدلاً من وضعها كلها في حقل واحد.
-    const chunks=[];
-    let current="";
-    for(const [userId,session] of sessions){
-      const part=getSessionDescription(session,userId);
-      const block=(current?"\n\n":"")+part;
-      if((current+block).length>950){
-        if(current)chunks.push(current);
-        current=part.slice(0,950);
-      }else{
-        current+=block;
-      }
-    }
-    if(current)chunks.push(current);
-
-    const visibleChunks=chunks.slice(0,5);
-    const fields=visibleChunks.map((value,index)=>({
-      name:`🟢 الإداريون المسجلون حالياً • ${index+1}/${visibleChunks.length}`,
-      value:value.slice(0,1024)
-    }));
-
-    if(chunks.length>5){
-      fields[4].value=fields[4].value.slice(0,850)+"\n\n⚠️ توجد بيانات إضافية لم تُعرض بسبب حدود ديسكورد.";
-    }
-    embed.addFields(fields);
-  }
-
-  embed.setFooter({text:"مجلس الشيوخ • نظام الحضور"});
-  return embed;
+  return new EmbedBuilder().setColor(0x5865f2).setTitle("📋 لوحة الحضور والانصراف")
+    .setDescription(sessions.length?sessions.map(([id,x])=>`🟢 <@${id}> — بدأ <t:${Math.floor(x.startedAt/1000)}:t>`).join("\\n"):"لا يوجد إداري مسجل الدخول حالياً.")
+    .setFooter({text:"تسجيل دخول وخروج فقط • الإحصائيات في الموقع"}).setTimestamp();
 }
 function attendanceButtons(){
   return [
@@ -390,6 +317,7 @@ async function attendanceLogin(i){
   const voiceChannel=i.member.voice?.channel;
   if(voiceChannel)voiceJoinedAt=now;
 
+  db.attendance.events.push({type:"login",userId:i.user.id,timestamp:now});
   db.attendance.sessions[i.user.id]={
     userId:i.user.id,
     guildId:i.guildId,
@@ -426,10 +354,13 @@ async function attendanceLogout(i){
   const now=Date.now();
 
   if(session.voiceJoinedAt){
-    session.voiceMs=(session.voiceMs||0)+(now-session.voiceJoinedAt);
+    const elapsed=now-session.voiceJoinedAt;
+    session.voiceMs=(session.voiceMs||0)+elapsed;
+    db.attendance.events.push({type:"voice",userId,timestamp:now,durationMs:elapsed});
     session.voiceJoinedAt=null;
   }
 
+  db.attendance.events.push({type:"logout",userId:i.user.id,timestamp:now,durationMs:now-session.startedAt});
   const completed={
     ...session,
     endedAt:now,
@@ -450,15 +381,7 @@ async function attendanceLogout(i){
   await updateAttendancePanel();
 
   return i.reply({
-    content:
-      `🔴 تم تسجيل خروج إداري <@${i.user.id}> بنجاح.\n\n`+
-      `📊 **إحصائياته:**\n`+
-      `مدة الدوام: **${formatDuration(completed.durationMs)}**\n`+
-      `عدد رسائلك: **${completed.messageCount||0}**\n`+
-      `نشاطك الصوتي: **${formatDuration(completed.finalVoiceMs)}**\n`+
-      `التحذيرات التي تلقيتها: **${completed.warningCount||0}**\n`+
-      `استخدام أمر تايم: **${completed.timeCount||0}**\n`+
-      `استخدام أمر ت: **${completed.warningCommandCount||0}**`,
+    content:`🔴 تم تسجيل خروج إداري <@${i.user.id}> بنجاح. مدة دوامك كانت **${formatDuration(completed.durationMs)}**.`,
     ephemeral:false
   });
 }
@@ -469,6 +392,7 @@ function recordAttendanceMessage(message){
   if(!session)return;
 
   session.messageCount=(session.messageCount||0)+1;
+  db.attendance.events.push({type:"message",userId:message.author.id,timestamp:Date.now()});
 
   const content=message.content.trim();
   const timestamp=Date.now();
@@ -477,6 +401,7 @@ function recordAttendanceMessage(message){
   // أمر تايم
   if(/^تايم(?:\s|$)/u.test(content)){
     session.timeCount=(session.timeCount||0)+1;
+    db.attendance.events.push({type:"time",userId:message.author.id,targetId,timestamp});
     session.timeCommands||=[];
     session.timeCommands.push({
       content:content.slice(0,1000),
@@ -517,7 +442,9 @@ client.on("voiceStateUpdate",(oldState,newState)=>{
   const now=Date.now();
 
   if(session.voiceJoinedAt){
-    session.voiceMs=(session.voiceMs||0)+(now-session.voiceJoinedAt);
+    const elapsed=now-session.voiceJoinedAt;
+    session.voiceMs=(session.voiceMs||0)+elapsed;
+    db.attendance.events.push({type:"voice",userId,timestamp:now,durationMs:elapsed});
     session.voiceJoinedAt=null;
   }
 
@@ -1384,6 +1311,7 @@ async function addAdminWarning({guild,target,moderator,reason,reply}){
   const warnings=getWarnings(target.id);
   const warningTimestamp=Date.now();
 
+  db.attendance.events.push({type:"warning",userId:mid,targetId:target.id,reason:reason.trim(),timestamp:warningTimestamp});
   warnings.push({
     reason:reason.trim(),
     moderator:mid,
@@ -2269,6 +2197,14 @@ function startDashboardApi(){
     const url=new URL(req.url,"http://localhost");
     if(req.method==="GET"&&url.pathname==="/health"){
       res.writeHead(200);return res.end(JSON.stringify({ok:true,service:"majlis-dashboard-api",discordReady:client.isReady(),guildCount:client.guilds.cache.size,supabaseUrlConfigured:Boolean(SUPABASE_URL),serviceRoleConfigured:Boolean(SUPABASE_SERVICE_KEY),publicKeyConfigured:Boolean(SUPABASE_PUBLIC_KEY)}));
+    }
+    if(req.method==="GET"&&url.pathname==="/api/attendance-stats"){
+      try{
+        const token=(req.headers.authorization||"").replace(/^Bearer\\s+/i,"").trim();
+        if(!token){res.writeHead(401);return res.end(JSON.stringify({error:"سجّل الدخول أولاً."}));}
+        if(!await verifyDashboardAdmin(token)){res.writeHead(403);return res.end(JSON.stringify({error:"حسابك غير مخوّل."}));}
+        res.writeHead(200);return res.end(JSON.stringify({sessions:Object.values(db.attendance.sessions||{}),completed:db.attendance.completed||[],events:(db.attendance.events||[]).slice(-20000),serverTime:Date.now()}));
+      }catch(error){console.error("Attendance stats API error:",error);res.writeHead(500);return res.end(JSON.stringify({error:"تعذر تحميل الإحصائيات."}));}
     }
     if(req.method!=="GET"||url.pathname!=="/api/channels"){
       res.writeHead(404);return res.end(JSON.stringify({error:"Not found"}));
