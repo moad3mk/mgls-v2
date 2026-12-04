@@ -38,6 +38,8 @@ const C = {
     "1525782623941558373",
     "1576349155868020867"
   ],
+  threadChannel:"",
+  threadCreateRole:"",
 
   tiktokAcceptedRole:["1576603722610507776"],
 
@@ -2152,6 +2154,7 @@ function applyDashboardConfig(config){
     dismissalKeepRoles:"dismissalKeepRoles",
     managers:"managers",staff:"staff",applicationDecisionRoles:"applicationDecisionRoles",
     acceptedRole:"accepted",tiktokDecisionRoles:"tiktokDecisionRoles",tiktokAcceptedRole:"tiktokAcceptedRole",threadWriteRoles:"threadWriteRoles",
+    threadChannel:"threadChannel",threadCreateRole:"threadCreateRole",
     attendanceRoles:"attendanceRoles",warningRoles:"warningRoles",dismissalKeepRoles:"dismissalKeepRoles",
     blacklistRole:"blacklistRole",ticket:"ticket",apps:"apps",applicationsInbox:"applicationsInbox",
     adminTicket:"adminTicket",attendanceChannel:"attendanceChannel",suggestions:"suggestions",
@@ -2165,6 +2168,44 @@ function applyDashboardConfig(config){
     else if(key==="staff")C[key]=Array.isArray(value)?String(value[0]||""):String(value||"");
     else C[key]=Array.isArray(value)?String(value[0]||""):String(value??"");
   }
+  syncThreadCreationPermission().catch(err=>console.error("Thread permission sync error:",err.message));
+}
+
+let appliedThreadPermissionKey=null;
+
+async function syncThreadCreationPermission(){
+  const channelId=String(C.threadChannel||"");
+  const roleId=String(C.threadCreateRole||"");
+  const nextKey=channelId&&roleId?channelId+":"+roleId:"";
+  if(nextKey===appliedThreadPermissionKey)return;
+
+  if(appliedThreadPermissionKey){
+    const [oldChannelId,oldRoleId]=appliedThreadPermissionKey.split(":");
+    const oldChannel=await client.channels.fetch(oldChannelId).catch(()=>null);
+    if(oldChannel?.permissionOverwrites){
+      await oldChannel.permissionOverwrites.edit(oldRoleId,{
+        CreatePublicThreads:null,
+        SendMessagesInThreads:null
+      },"إزالة إعداد صلاحية إنشاء الثريدات السابق").catch(err=>console.error("Old thread permission cleanup error:",err.message));
+    }
+  }
+  appliedThreadPermissionKey=null;
+  if(!nextKey)return;
+
+  const channel=await client.channels.fetch(channelId);
+  if(!channel||channel.isThread()||![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(channel.type)){
+    throw new Error("الروم المحدد لا يدعم إنشاء الثريدات.");
+  }
+  const role=await channel.guild.roles.fetch(roleId).catch(()=>null);
+  if(!role||role.id===channel.guild.id||role.managed){
+    throw new Error("الرتبة المحددة غير صالحة أو غير موجودة.");
+  }
+  await channel.permissionOverwrites.edit(role,{
+    CreatePublicThreads:true,
+    SendMessagesInThreads:true
+  },"السماح للرتبة المحددة بإنشاء الثريدات");
+  appliedThreadPermissionKey=nextKey;
+  console.log("Thread creation permission applied:",channel.name,"=>",role.name);
 }
 
 async function loadDashboardSettings(){
@@ -2229,7 +2270,10 @@ function startDashboardApi(){
         }
         const items=channels.filter(ch=>ch&&!ch.isThread()&&(ch.type===ChannelType.GuildText||ch.type===ChannelType.GuildAnnouncement))
           .sort((a,b)=>a.position-b.position).map(ch=>({id:ch.id,name:ch.name,category:ch.parent?.name||null}));
-        guilds.push({id:guild.id,name:guild.name,channels:items});
+        const roles=await guild.roles.fetch();
+        const roleItems=roles.filter(role=>role.id!==guild.id&&!role.managed)
+          .sort((a,b)=>b.position-a.position).map(role=>({id:role.id,name:role.name}));
+        guilds.push({id:guild.id,name:guild.name,channels:items,roles:roleItems});
       }
       res.writeHead(200);return res.end(JSON.stringify({guilds}));
     }catch(error){
