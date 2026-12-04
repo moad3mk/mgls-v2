@@ -1067,8 +1067,8 @@ async function submitAppTag(i){
 }
 
 async function decide(i,yes,id){
-  if(!manager(i.member)){
-    return i.reply({content:"هذا الزر للإدارة العليا فقط.",ephemeral:true});
+  if(!manager(i.member)&&!hasAnyRole(i.member,C.applicationDecisionRoles)){
+    return i.reply({content:"هذا الزر مخصص للرتب المحددة لقبول ورفض تقديمات الإدارة.",ephemeral:true});
   }
 
   await i.deferUpdate();
@@ -2205,7 +2205,7 @@ function startDashboardApi(){
     if(req.method==="OPTIONS"){res.writeHead(204);return res.end();}
     const url=new URL(req.url,"http://localhost");
     if(req.method==="GET"&&url.pathname==="/health"){
-      res.writeHead(200);return res.end(JSON.stringify({ok:true,service:"majlis-dashboard-api"}));
+      res.writeHead(200);return res.end(JSON.stringify({ok:true,service:"majlis-dashboard-api",discordReady:client.isReady(),guildCount:client.guilds.cache.size,supabaseUrlConfigured:Boolean(SUPABASE_URL),serviceRoleConfigured:Boolean(SUPABASE_SERVICE_KEY),publicKeyConfigured:Boolean(SUPABASE_PUBLIC_KEY)}));
     }
     if(req.method!=="GET"||url.pathname!=="/api/channels"){
       res.writeHead(404);return res.end(JSON.stringify({error:"Not found"}));
