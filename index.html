@@ -42,15 +42,26 @@
   </div>
  </section>
  <section class="page" id="page-roles">
-  <div class="sectionhead"><div><h2>الرتب والصلاحيات الأساسية</h2><div class="sub">عدّل الرتب المهمة فقط. كل رتبة تكتب ID متاعها في سطر.</div></div></div>
-  <div class="card"><div class="rolegrid">
-   <div class="field"><label>الإدارة العليا — صلاحية التحكم</label><textarea id="managers" placeholder="ID رتبة الإدارة العليا"></textarea></div>
-   <div class="field"><label>طاقم الدعم — صلاحية الموظفين</label><textarea id="staff" placeholder="ID رتبة طاقم الدعم"></textarea></div>
-   <div class="field"><label>استلام التكتات العادية</label><textarea id="normalTicketClaimRoles" placeholder="ID الرتبة"></textarea></div>
-   <div class="field"><label>استلام تكتات الإدارة</label><textarea id="adminTicketClaimRoles" placeholder="ID الرتبة"></textarea></div>
-   <div class="field"><label>قبول ورفض التقديمات</label><textarea id="applicationDecisionRoles" placeholder="ID الرتبة"></textarea></div>
-   <div class="field"><label>الرتبة التي يحصل عليها المقبول</label><textarea id="acceptedRole" placeholder="ID رتبة واحدة"></textarea></div>
-  </div><div class="savebar"><span class="msg">هذه أهم الرتب المستخدمة في الإدارة والتكتات والتقديمات.</span><button class="btn primary" data-save>حفظ الرتب</button></div></div>
+  <div class="sectionhead"><div><h2>الرتب والصلاحيات</h2><div class="sub">كل مربع يقبل أكثر من رتبة: حط ID كل رتبة في سطر بروحها.</div></div></div>
+  <div class="card"><h2>التكتات والتقديمات</h2><div class="rolegrid">
+   <div class="field"><label>🎫 رتب استلام التكتات العادية</label><textarea id="normalTicketClaimRoles" placeholder="كل ID في سطر"></textarea></div>
+   <div class="field"><label>🛡️ رتب استلام تكتات الإدارة</label><textarea id="adminTicketClaimRoles" placeholder="كل ID في سطر"></textarea></div>
+   <div class="field"><label>📋 رتب قبول ورفض تقديمات الإدارة</label><textarea id="applicationDecisionRoles" placeholder="كل ID في سطر"></textarea></div>
+   <div class="field"><label>🎬 رتب قبول ورفض تقديمات تيك توك</label><textarea id="tiktokDecisionRoles" placeholder="كل ID في سطر"></textarea></div>
+   <div class="field"><label>⭐ الرتب التي تُعطى بعد قبول تقديم الإدارة</label><textarea id="acceptedRole" placeholder="كل ID في سطر"></textarea></div>
+   <div class="field"><label>⭐ الرتب التي تُعطى بعد قبول تقديم تيك توك</label><textarea id="tiktokAcceptedRole" placeholder="كل ID في سطر"></textarea></div>
+  </div></div>
+  <div class="card" style="margin-top:14px"><h2>الإدارة والصلاحيات الإدارية</h2><div class="rolegrid">
+   <div class="field"><label>👑 رتب الإدارة العليا والتحكم الكامل</label><textarea id="managers" placeholder="كل ID في سطر"></textarea></div>
+   <div class="field"><label>👥 رتب طاقم الدعم</label><textarea id="staff" placeholder="كل ID في سطر"></textarea></div>
+   <div class="field"><label>⚠️ رتب استخدام التحذير الإداري</label><textarea id="warningCommandRoles" placeholder="كل ID في سطر"></textarea></div>
+   <div class="field"><label>🧾 رتب اعتماد/إلغاء التحذير الإداري</label><textarea id="warningDecisionRoles" placeholder="كل ID في سطر"></textarea></div>
+   <div class="field"><label>📝 رتب الكتابة في مواضيع الإدارة</label><textarea id="threadWriteRoles" placeholder="كل ID في سطر"></textarea></div>
+   <div class="field"><label>🕒 رتب تسجيل الحضور</label><textarea id="attendanceRoles" placeholder="كل ID في سطر"></textarea></div>
+   <div class="field"><label>🔔 رتب مراحل التحذير الإداري (بالترتيب)</label><textarea id="warningRoles" placeholder="كل ID في سطر وبنفس ترتيب المراحل"></textarea></div>
+   <div class="field"><label>🔒 رتب تبقى مع العضو بعد فصله من الإدارة</label><textarea id="dismissalKeepRoles" placeholder="كل ID في سطر"></textarea></div>
+  </div><div class="savebar"><span class="msg">تقدر تضيف أكثر من رتبة في كل صلاحية. لا تحط اسم الرتبة؛ حط ID فقط.</span><button class="btn primary" data-save>حفظ كل الرتب</button></div></div>
+  <div class="notice">ملاحظة: صلاحيات تصفير عدّاد الرسائل والرتب التي يحتسب البوت رسائل أصحابها غير موجودة حالياً في وظائف هذا البوت؛ ما نبيش نظهرها كأنها شغالة وهي مش مربوطة بالكود.</div>
  </section>
  <section class="page" id="page-channels">
   <div class="sectionhead"><div><h2>إعدادات القنوات</h2><div class="sub">اختار الروم مباشرة من قنوات السيرفر المتاحة للبوت.</div></div><button class="btn" id="refreshChannels">↻ تحديث الرومات</button></div>
@@ -73,7 +84,7 @@ const SUPABASE_ANON_KEY='sb_publishable_jGHdf9GAnpSpeXiVpvVYEQ_AeJlGVRg';
 const BOT_API_URL='https://15bcp2lgtq.apps.bot-hosting.cloud'; // يُستبدل برابط استضافة البوت بعد تفعيله
 const sb=(SUPABASE_URL.startsWith('https://')&&!SUPABASE_URL.includes('YOUR_'))?createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
 const $=id=>document.getElementById(id);
-const fields=['normalTicketClaimRoles','adminTicketClaimRoles','managers','staff','applicationDecisionRoles','acceptedRole','ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','genderPanel'];
+const fields=['normalTicketClaimRoles','adminTicketClaimRoles','managers','staff','applicationDecisionRoles','acceptedRole','tiktokDecisionRoles','tiktokAcceptedRole','warningCommandRoles','warningDecisionRoles','threadWriteRoles','attendanceRoles','warningRoles','dismissalKeepRoles','ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','genderPanel'];
 const defaults={normalTicketClaimRoles:['1573739553859313754'],adminTicketClaimRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],warningCommandRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],warningDecisionRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],managers:['1573647208329248891','1525782623941558373'],staff:['1572711098074013887'],attendanceRoles:['1572711098074013887','1573739553859313754','1573647208329248891','1525782623941558373','1572711139312140420','1572711079555891250','1576349155868020867'],warningRoles:['1576199874217771158','1576199926310768650','1576199964630061228'],dismissalKeepRoles:['1574842647741341924','1573071505523482685','1574842690523111434'],blacklistRole:'1577357249129619566',ticket:'1572379773789802516',apps:'1572379768522014770',applicationsInbox:'1572379769780314123',adminTicket:'1576015693927686185',attendanceChannel:'1578294201819594904',suggestions:'1576617844337279036',tiktokInbox:'1576625003527413881',genderPanel:'1576282837458358332',tiktokPanel:'1576624836170481724',warningAnnouncement:'1572379819792933025',joinLeaveLog:'1573315813383864371',applicationDecisionRoles:[],acceptedRole:'1573739553859313754',tiktokDecisionRoles:['1525782623941558373','1572711079555891250','1572711139312140420'],tiktokAcceptedRole:'1576603722610507776',staffTicketRoles:[]};
 let config={...defaults},user=null;
 function parseValue(v){return v.includes('\n')?v.split(/\s+/).filter(Boolean):v.trim();}
