@@ -94,7 +94,7 @@ function render(){
  $('totalMessages').textContent=rows.reduce((n,x)=>n+x.messages,0).toLocaleString('ar');
  $('totalVoice').textContent=fmt(rows.reduce((n,x)=>n+x.voice,0));
  $('totalTime').textContent=rows.reduce((n,x)=>n+x.times,0).toLocaleString('ar');
- $('dailyRows').innerHTML=rows.map(x=>'<tr><td><code>'+x.id+'</code></td><td>'+(x.active?'<span class="pill">مسجل الآن</span>':'<span class="pill red">غير مسجل</span>')+'</td><td>'+fmt(x.duration)+'</td><td>'+x.messages+'</td><td>'+fmt(x.voice)+'</td><td>'+x.warningsReceived+'</td><td>'+x.times+'</td></tr>').join('');
+ $('dailyRows').innerHTML=rows.map(x=>'<tr><td><code>'+x.id+'</code></td><td>'+(x.active?'<span class="pill">مسجل الآن</span>':'<span class="pill red">غير مسجل</span>')+'</td><td>'+fmt(x.duration)+'</td><td>'+x.messages+'</td><td>'+fmt(x.voice)+'</td><td>'+x.warningsReceived+'</td><td>'+x.warningsIssued+'</td><td>'+x.times+'</td></tr>').join('');
  $('dailyEmpty').classList.toggle('hidden',rows.length>0);
  const warningEvents=payload.events.filter(e=>e.type==='warning'&&e.timestamp>=start&&e.timestamp<end&&(filter==='all'||e.userId===filter));
  $('warningRows').innerHTML=warningEvents.sort((a,b)=>b.timestamp-a.timestamp).map(e=>'<div class="warning"><b>المستخدم:</b> <code>'+e.userId+'</code> &nbsp; <b>على:</b> <code>'+e.targetId+'</code><br><b>الوقت:</b> '+clock(e.timestamp)+'<br><b>السبب:</b> '+escapeHtml(e.reason||'غير محدد')+'</div>').join('');
