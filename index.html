@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مجلس الشيوخ | Control Panel</title>
+<meta name="theme-color" content="#0b1020">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#090e1c;--panel:#10182b;--panel2:#151f35;--line:#26334e;--muted:#91a0bb;--txt:#eef3ff;--accent:#8b5cf6;--accent2:#6d5dfc;--green:#28c58a;--red:#ff647c;--shadow:0 18px 55px #0005}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 80% -10%,#39246d55,transparent 60%),var(--bg);color:var(--txt);font-family:Alexandria,system-ui,sans-serif;min-height:100vh}button,input,textarea{font:inherit}button{cursor:pointer}.app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}.sidebar{background:#0c1324dd;border-left:1px solid var(--line);padding:25px 16px;position:sticky;top:0;height:100vh}.brand{display:flex;align-items:center;gap:12px;padding:4px 8px 26px}.logo{width:43px;height:43px;border-radius:14px;background:linear-gradient(135deg,#9c6bff,#5545d9);display:grid;place-items:center;font-size:21px;box-shadow:0 8px 24px #7755ff55}.brand b{display:block;font-size:14px}.brand small{color:var(--muted);font-size:10px}.navlabel{font-size:10px;color:#687895;padding:16px 12px 8px}.nav{display:grid;gap:6px}.nav button{border:0;background:transparent;color:#aebbd2;text-align:right;padding:13px 14px;border-radius:11px;font-size:12px;display:flex;align-items:center;gap:12px}.nav button.active,.nav button:hover{background:linear-gradient(90deg,#8058ed33,#8058ed12);color:white}.nav button.active{box-shadow:inset -3px 0 #9b79ff}.nav .ico{width:20px;text-align:center;font-size:16px}.sidebottom{position:absolute;bottom:20px;right:16px;left:16px;border-top:1px solid var(--line);padding:15px 7px;color:var(--muted);font-size:10px;line-height:2}.main{padding:28px 34px;max-width:1500px;width:100%;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:28px}.crumb{color:var(--muted);font-size:11px;margin-bottom:7px}.top h1{font-size:23px;margin:0}.userbox{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);padding:8px 12px;border-radius:13px;font-size:11px}.avatar{width:32px;height:32px;border-radius:50%;background:#30265b;display:grid;place-items:center}.btn{border:1px solid var(--line);background:var(--panel2);color:var(--txt);padding:11px 16px;border-radius:10px;font-size:11px;font-weight:600}.btn.primary{background:linear-gradient(135deg,#8b5cf6,#6254e8);border:0;box-shadow:0 7px 20px #7959ee33}.btn:hover{filter:brightness(1.13)}.btn.danger{color:#ff91a2;border-color:#743447;background:#301b2a}.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:15px}.card{background:linear-gradient(145deg,#121c31,#0e1729);border:1px solid var(--line);border-radius:17px;padding:20px;box-shadow:var(--shadow)}.stat{grid-column:span 3;min-height:116px}.stat .label{color:var(--muted);font-size:10px}.stat strong{display:block;font-size:22px;margin:13px 0 4px}.stat small{font-size:9px;color:var(--green)}.wide{grid-column:span 8}.narrow{grid-column:span 4}.full{grid-column:1/-1}.card h2{font-size:14px;margin:0 0 8px}.sub{font-size:10px;color:var(--muted);line-height:1.9}.status{display:inline-flex;align-items:center;gap:7px;color:var(--green);font-size:10px}.dot{width:7px;height:7px;background:var(--green);border-radius:50%;box-shadow:0 0 12px var(--green)}.page{display:none}.page.active{display:block}.sectionhead{display:flex;justify-content:space-between;align-items:center;margin:5px 0 18px;gap:10px}.sectionhead h2{font-size:18px;margin:0 0 5px}.field{margin-top:17px}.field label{display:block;font-size:11px;font-weight:600;margin-bottom:8px}.field .hint{font-size:9px;color:var(--muted);margin-top:6px;line-height:1.8}textarea,input{width:100%;background:#0a1222;border:1px solid #2b3955;border-radius:10px;color:white;padding:12px;font-size:11px;outline:none}textarea:focus,input:focus{border-color:#9270ff;box-shadow:0 0 0 3px #8b5cf622}textarea{min-height:95px;resize:vertical;direction:ltr;text-align:left}.savebar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px}.msg{font-size:10px;color:var(--muted)}.notice{padding:13px 15px;border-radius:12px;background:#201b3a;border:1px solid #4d3b82;color:#cfc2ff;font-size:10px;line-height:2;margin:16px 0}.loginwrap{max-width:520px;margin:9vh auto;text-align:center;padding:30px}.loginlogo{font-size:44px;margin-bottom:14px}.loginwrap h1{font-size:24px}.loginwrap p{color:var(--muted);font-size:11px;line-height:2.2}.loginwrap .btn{margin-top:16px;width:100%;padding:15px}.hidden{display:none!important}.rolegrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.tag{display:inline-block;padding:5px 8px;background:#272044;color:#d9ceff;border-radius:7px;font-size:9px;margin:4px}.mobilehead{display:none}
+@media(max-width:900px){.app{grid-template-columns:1fr}.sidebar{position:fixed;z-index:5;top:auto;bottom:0;height:auto;width:100%;padding:8px;border-left:0;border-top:1px solid var(--line)}.brand,.navlabel,.sidebottom{display:none}.nav{display:flex;overflow:auto;justify-content:space-around}.nav button{display:grid;justify-items:center;text-align:center;gap:3px;padding:8px 10px;min-width:63px;font-size:9px}.nav .ico{font-size:17px}.main{padding:20px 14px 95px}.stat{grid-column:span 6}.wide,.narrow{grid-column:1/-1}.top h1{font-size:17px}.userbox{font-size:9px}.rolegrid{grid-template-columns:1fr}}
+</style></head>
+<body>
+<div id="login" class="loginwrap card">
+ <div class="loginlogo">🏛️</div><h1>مجلس الشيوخ</h1><div class="tag">CONTROL PANEL</div>
+ <p>لوحة الإدارة والتحكم في إعدادات البوت.<br>سجّل الدخول بحساب Discord المصرّح له للوصول إلى لوحة التحكم.</p>
+ <button class="btn primary" id="loginBtn">🎮 تسجيل الدخول بواسطة Discord</button>
+ <p id="loginMsg"></p>
+</div>
+<div id="dashboard" class="app hidden">
+<aside class="sidebar">
+ <div class="brand"><div class="logo">🏛️</div><div><b>مجلس الشيوخ</b><small>BOT MANAGEMENT</small></div></div>
+ <div class="navlabel">القائمة الرئيسية</div>
+ <nav class="nav">
+ <button class="active" data-page="home"><span class="ico">⌂</span>الرئيسية</button>
+ <button data-page="commands"><span class="ico">⚙</span>صلاحيات الأوامر</button>
+ <button data-page="tickets"><span class="ico">🎫</span>إدارة التكتات</button>
+ <button data-page="apps"><span class="ico">📝</span>التقديمات</button>
+ <button data-page="staff"><span class="ico">🛡</span>الإدارة والحضور</button>
+ <button data-page="channels"><span class="ico">#</span>القنوات</button>
+ </nav>
+ <div class="sidebottom">مجلس الشيوخ v2<br>إدارة آمنة • تحديثات مباشرة</div>
+</aside>
+<main class="main">
+ <header class="top"><div><div class="crumb">لوحة التحكم / <span id="crumb">الرئيسية</span></div><h1 id="pageTitle">مرحباً بك في لوحة التحكم</h1></div><div class="userbox"><div class="avatar">👤</div><span id="userLabel">Discord</span><button class="btn" id="logoutBtn">خروج</button></div></header>
+ <section class="page active" id="page-home">
+  <div class="grid">
+   <div class="card stat"><div class="label">حالة الاتصال</div><strong class="status"><i class="dot"></i> قاعدة البيانات</strong><small>متصل عند نجاح الإعداد</small></div>
+   <div class="card stat"><div class="label">أنظمة التحكم</div><strong>6</strong><small>أقسام قابلة للتعديل</small></div>
+   <div class="card stat"><div class="label">آخر حفظ</div><strong id="lastSaved">—</strong><small>توقيت محلي</small></div>
+   <div class="card stat"><div class="label">حالة الإعدادات</div><strong id="configState">—</strong><small>من Supabase</small></div>
+   <div class="card wide"><h2>مرحباً في مركز إدارة مجلس الشيوخ</h2><p class="sub">من هنا تقدر تتحكم في الرتب التي تستخدم أوامر البوت، والرتب التي تستلم التكتات، وصلاحيات الإدارة والحضور. احفظ التغييرات لتصل إلى البوت بعد ربطه بقاعدة البيانات.</p><div class="notice">مهم: لا تشارك مفاتيح Supabase السرية أو توكن البوت مع أي شخص. الموقع يستخدم المفتاح العام فقط، والبوت يحتفظ بالمفتاح السري داخل متغيرات الاستضافة.</div></div>
+   <div class="card narrow"><h2>الحساب الحالي</h2><p class="sub" id="accountInfo">جارٍ التحقق من صلاحيات الحساب...</p><button class="btn danger" id="logoutBtn2">تسجيل الخروج</button></div>
+  </div>
+ </section>
+ <section class="page" id="page-commands">
+  <div class="sectionhead"><div><h2>صلاحيات الأوامر</h2><div class="sub">اكتب ID كل رتبة في سطر مستقل. تقدر تضيف أكثر من رتبة.</div></div></div>
+  <div class="card"><div class="rolegrid">
+   <div class="field"><label>رتب استخدام أوامر التحذير والعرض والمسح</label><textarea id="warningCommandRoles" placeholder="1570000000000000000"></textarea></div>
+   <div class="field"><label>رتب اتخاذ قرار التحذير</label><textarea id="warningDecisionRoles" placeholder="1570000000000000000"></textarea></div>
+   <div class="field"><label>رتب الإدارة العليا</label><textarea id="managers" placeholder="1570000000000000000"></textarea></div>
+   <div class="field"><label>رتب صلاحية الموظفين</label><textarea id="staff" placeholder="1570000000000000000"></textarea></div>
+  </div><div class="savebar"><span class="msg" id="commandsMsg">التغييرات لا تُطبّق إلا بعد الحفظ وربط البوت.</span><button class="btn primary" data-save>حفظ الصلاحيات</button></div></div>
+ </section>
+ <section class="page" id="page-tickets">
+  <div class="sectionhead"><div><h2>إدارة التكتات</h2><div class="sub">حدد الرتب التي يمكنها استلام كل نوع من التكتات.</div></div></div>
+  <div class="card"><div class="rolegrid">
+   <div class="field"><label>رتب استلام تكتات الدعم العادية</label><textarea id="normalTicketClaimRoles"></textarea></div>
+   <div class="field"><label>رتب استلام تكتات الإدارة</label><textarea id="adminTicketClaimRoles"></textarea></div>
+   <div class="field"><label>رتب طاقم الدعم الفني</label><textarea id="staffTicketRoles"></textarea></div>
+  </div><div class="savebar"><span class="msg" id="ticketsMsg">تقدر تحط أكثر من ID، كل ID في سطر.</span><button class="btn primary" data-save>حفظ إعدادات التكتات</button></div></div>
+ </section>
+ <section class="page" id="page-apps">
+  <div class="sectionhead"><div><h2>إعدادات التقديمات</h2><div class="sub">الرتب المسؤولة عن مراجعة الطلبات والرتبة التي يحصل عليها المقبول.</div></div></div>
+  <div class="card"><div class="rolegrid">
+   <div class="field"><label>رتب قبول ورفض طلبات التقديم</label><textarea id="applicationDecisionRoles"></textarea></div>
+   <div class="field"><label>رتبة المقبولين</label><textarea id="acceptedRole" placeholder="ضع ID رتبة واحدة"></textarea></div>
+   <div class="field"><label>رتب إدارة طلبات تيك توك</label><textarea id="tiktokDecisionRoles"></textarea></div>
+   <div class="field"><label>رتبة المقبولين في تيك توك</label><textarea id="tiktokAcceptedRole"></textarea></div>
+  </div><div class="savebar"><span class="msg" id="appsMsg">راجع IDs قبل الحفظ.</span><button class="btn primary" data-save>حفظ إعدادات التقديمات</button></div></div>
+ </section>
+ <section class="page" id="page-staff">
+  <div class="sectionhead"><div><h2>الإدارة والحضور</h2><div class="sub">تحكم في من يستطيع تسجيل الحضور وإدارة التحذيرات والفصل.</div></div></div>
+  <div class="card"><div class="rolegrid">
+   <div class="field"><label>الرتب المسموح لها بتسجيل الحضور</label><textarea id="attendanceRoles"></textarea></div>
+   <div class="field"><label>رتب إصدار التحذيرات الإدارية</label><textarea id="warningRoles"></textarea></div>
+   <div class="field"><label>الرتب المستثناة من الفصل</label><textarea id="dismissalKeepRoles"></textarea></div>
+   <div class="field"><label>رتبة البلاك ليست</label><textarea id="blacklistRole"></textarea></div>
+  </div><div class="savebar"><span class="msg" id="staffMsg">حافظ على رتبة مالك السيرفر خارج أي إعداد يسبب إزالة صلاحياته.</span><button class="btn primary" data-save>حفظ إعدادات الإدارة</button></div></div>
+ </section>
+ <section class="page" id="page-channels">
+  <div class="sectionhead"><div><h2>إعدادات القنوات</h2><div class="sub">غيّر IDs القنوات التي يستخدمها البوت.</div></div></div>
+  <div class="card"><div class="rolegrid">
+   <div class="field"><label>روم لوحة التكتات</label><input id="ticket" /></div>
+   <div class="field"><label>روم لوحة التقديمات</label><input id="apps" /></div>
+   <div class="field"><label>روم استقبال طلبات التقديم</label><input id="applicationsInbox" /></div>
+   <div class="field"><label>روم تكتات الإدارة</label><input id="adminTicket" /></div>
+   <div class="field"><label>روم الحضور</label><input id="attendanceChannel" /></div>
+   <div class="field"><label>روم الاقتراحات</label><input id="suggestions" /></div>
+   <div class="field"><label>روم استقبال طلبات تيك توك</label><input id="tiktokInbox" /></div>
+  </div><div class="savebar"><span class="msg" id="channelsMsg">أدخل Discord Channel ID صحيح.</span><button class="btn primary" data-save>حفظ القنوات</button></div></div>
+ </section>
+ <footer class="sub" style="text-align:center;margin-top:28px">مجلس الشيوخ v2 • لوحة تحكم خاصة</footer>
+</main></div>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const SUPABASE_URL='YOUR_SUPABASE_URL';
+const SUPABASE_ANON_KEY='YOUR_SUPABASE_ANON_KEY';
+const sb=(SUPABASE_URL.startsWith('https://')&&!SUPABASE_URL.includes('YOUR_'))?createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
+const $=id=>document.getElementById(id);
+const fields=['normalTicketClaimRoles','adminTicketClaimRoles','warningCommandRoles','warningDecisionRoles','managers','staff','staffTicketRoles','applicationDecisionRoles','acceptedRole','tiktokDecisionRoles','tiktokAcceptedRole','attendanceRoles','warningRoles','dismissalKeepRoles','blacklistRole','ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','tiktokInbox'];
+const defaults={normalTicketClaimRoles:['1573739553859313754'],adminTicketClaimRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],warningCommandRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],warningDecisionRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],managers:['1573647208329248891','1525782623941558373'],staff:['1572711098074013887'],attendanceRoles:['1572711098074013887','1573739553859313754','1573647208329248891','1525782623941558373','1572711139312140420','1572711079555891250','1576349155868020867'],warningRoles:['1576199874217771158','1576199926310768650','1576199964630061228'],dismissalKeepRoles:['1574842647741341924','1573071505523482685','1574842690523111434'],blacklistRole:'1577357249129619566',ticket:'1572379773789802516',apps:'1572379768522014770',applicationsInbox:'1572379769780314123',adminTicket:'1576015693927686185',attendanceChannel:'1578294201819594904',suggestions:'1576617844337279036',tiktokInbox:'1576625003527413881',applicationDecisionRoles:[],acceptedRole:'1573739553859313754',tiktokDecisionRoles:['1525782623941558373','1572711079555891250','1572711139312140420'],tiktokAcceptedRole:'1576603722610507776',staffTicketRoles:[]};
+let config={...defaults},user=null;
+function parseValue(v){return v.includes('\n')?v.split(/\s+/).filter(Boolean):v.trim();}
+function putValue(k,v){const el=$(k);if(!el)return;el.value=Array.isArray(v)?v.join('\n'):(v??'');}
+function readValue(k){const el=$(k);if(!el)return null;const v=el.value.trim();if(['ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','tiktokInbox','blacklistRole','acceptedRole','tiktokAcceptedRole'].includes(k))return v;return v.split(/\s+/).filter(Boolean);}
+function loadForm(){fields.forEach(k=>putValue(k,config[k]??defaults[k]??''));}
+function setStatus(text){$('configState').textContent=text;}
+async function checkAccess(){if(!sb){$('loginMsg').textContent='لازم تضيف بيانات Supabase في ملف الموقع أولاً.';return;}const {data:{session}}=await sb.auth.getSession();if(!session)return;user=session.user;await showDashboard();}
+async function showDashboard(){ $('login').classList.add('hidden');$('dashboard').classList.remove('hidden');$('userLabel').textContent=user.user_metadata?.full_name||user.user_metadata?.name||'Discord User';$('accountInfo').textContent='Discord ID: '+(user.user_metadata?.provider_id||user.identities?.[0]?.identity_data?.sub||'تحقق من إعدادات OAuth');const {data:admin,error:ae}=await sb.from('dashboard_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(ae||!admin){$('accountInfo').innerHTML+='\nالحساب غير مضاف لقائمة المدراء بعد. أضف UUID الظاهر في جلسة Supabase إلى جدول dashboard_admins من SQL Editor.';setStatus('بانتظار الصلاحية');return;}const {data,error}=await sb.from('bot_settings').select('config,updated_at').eq('id','main').maybeSingle();if(error){setStatus('تعذر تحميل الإعدادات');console.error(error);return;}if(data?.config)config={...defaults,...data.config};loadForm();$('lastSaved').textContent=data?.updated_at?new Date(data.updated_at).toLocaleTimeString('ar-LY'):'—';setStatus(data?'تم التحميل':'إعدادات افتراضية');$('accountInfo').textContent='تم التحقق من صلاحية حسابك. يمكنك تعديل إعدادات البوت.';}
+async function login(){if(!sb){$('loginMsg').textContent='بيانات Supabase غير مضافة بعد.';return;}const {error}=await sb.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.origin+location.pathname,scopes:'identify'}});if(error)$('loginMsg').textContent=error.message;}
+async function logout(){if(sb)await sb.auth.signOut();location.reload();}
+async function save(){if(!user||!sb)return;const {data:admin}=await sb.from('dashboard_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(!admin){alert('حسابك غير مخوّل للحفظ.');return;}const next={...config};fields.forEach(k=>{next[k]=readValue(k);});const {error}=await sb.from('bot_settings').upsert({id:'main',config:next,updated_at:new Date().toISOString()});if(error){alert('فشل الحفظ: '+error.message);return;}config=next;$('lastSaved').textContent=new Date().toLocaleTimeString('ar-LY');setStatus('تم الحفظ بنجاح');alert('تم حفظ الإعدادات في قاعدة البيانات. بعد ربط كود البوت بها ستُطبّق التغييرات تلقائياً.');}
+document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('page-'+b.dataset.page).classList.add('active');$('crumb').textContent=b.textContent.trim();$('pageTitle').textContent=b.textContent.trim();}));
+document.querySelectorAll('[data-save]').forEach(b=>b.addEventListener('click',save));$('loginBtn').addEventListener('click',login);$('logoutBtn').addEventListener('click',logout);$('logoutBtn2').addEventListener('click',logout);
+if(sb){sb.auth.onAuthStateChange((_event,session)=>{if(session){user=session.user;showDashboard();}});checkAccess();}
+</script></body></html>
