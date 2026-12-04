@@ -2167,6 +2167,24 @@ async function loadDashboardSettings(){
   return true;
 }
 
+async function verifyStatsAccess(token){
+  if(!SUPABASE_URL||!SUPABASE_SERVICE_KEY||!SUPABASE_PUBLIC_KEY)throw new Error("Dashboard API is missing Supabase environment variables.");
+  const userResponse=await fetch(SUPABASE_URL.replace(/\/$/,"")+"/auth/v1/user",{
+    headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+token}
+  });
+  if(!userResponse.ok)return false;
+  const user=await userResponse.json();
+  const headers={apikey:SUPABASE_SERVICE_KEY,Authorization:"Bearer "+SUPABASE_SERVICE_KEY};
+  const uid=encodeURIComponent(user.id);
+  const [adminResponse,viewerResponse]=await Promise.all([
+    fetch(SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/dashboard_admins?user_id=eq."+uid+"&select=user_id&limit=1",{headers}),
+    fetch(SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/stats_viewers?user_id=eq."+uid+"&select=user_id&limit=1",{headers})
+  ]);
+  if(!adminResponse.ok)throw new Error("Could not verify dashboard administrator.");
+  if(!viewerResponse.ok)throw new Error("Could not verify statistics viewer. Create the stats_viewers table in Supabase.");
+  return (await adminResponse.json()).length>0||(await viewerResponse.json()).length>0;
+}
+
 async function verifyDashboardAdmin(token){
   if(!SUPABASE_URL||!SUPABASE_SERVICE_KEY||!SUPABASE_PUBLIC_KEY)throw new Error("Dashboard API is missing Supabase environment variables.");
   const userResponse=await fetch(SUPABASE_URL.replace(/\/$/,"")+"/auth/v1/user",{
@@ -2200,7 +2218,7 @@ function startDashboardApi(){
       try{
         const token=(req.headers.authorization||"").replace(/^Bearer\s+/i,"").trim();
         if(!token){res.writeHead(401);return res.end(JSON.stringify({error:"سجّل الدخول أولاً."}));}
-        if(!await verifyDashboardAdmin(token)){res.writeHead(403);return res.end(JSON.stringify({error:"حسابك غير مخوّل."}));}
+        if(!await verifyStatsAccess(token)){res.writeHead(403);return res.end(JSON.stringify({error:"حسابك غير مخوّل لمشاهدة الإحصائيات."}));}
         res.writeHead(200);return res.end(JSON.stringify({sessions:Object.values(db.attendance.sessions||{}),completed:db.attendance.completed||[],events:db.attendance.events||[],serverTime:Date.now()}));
       }catch(error){console.error("Attendance stats API error:",error);res.writeHead(500);return res.end(JSON.stringify({error:"تعذر تحميل الإحصائيات."}));}
     }
