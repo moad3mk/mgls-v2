@@ -135,6 +135,14 @@ const cmd=[
 const manager=m=>Boolean(m?.permissions?.has(PermissionFlagsBits.Administrator))||C.managers.some(id=>m?.roles?.cache?.has(id));
 const staff=m=>Boolean(m?.permissions?.has(PermissionFlagsBits.Administrator))||C.staff.some(id=>m?.roles?.cache?.has(id));
 const hasAnyRole=(member,ids)=>ids.some(id=>member?.roles?.cache?.has(id));
+
+// صلاحية إنشاء الثريد: الإدارة العليا كالسابق، أو الرتبة المحددة من اللوحة داخل الروم المحدد فقط.
+const canCreateThread=(member,channelId)=>{
+  if(manager(member))return true;
+  const selectedChannel=String(C.threadChannel||"");
+  const selectedRole=String(C.threadCreateRole||"");
+  return Boolean(selectedChannel&&selectedRole&&String(channelId)===selectedChannel&&member?.roles?.cache?.has(selectedRole));
+};
 const canWarn=m=>hasAnyRole(m,C.warningCommandRoles);
 const canDecideWarning=m=>hasAnyRole(m,C.warningDecisionRoles);
 
@@ -1618,8 +1626,8 @@ client.on("messageCreate",async message=>{
 
   // الأمر الكتابي: ثريد @العضو
   if(/^ثريد(?:\s|$)/u.test(content)){
-    if(!manager(message.member)){
-      return message.reply("الأمر هذا للإدارة العليا فقط.").catch(()=>{});
+    if(!canCreateThread(message.member,message.channelId)){
+      return message.reply("الأمر هذا مخصص للإدارة العليا أو للرتبة المحددة في الروم المحدد من لوحة التحكم.").catch(()=>{});
     }
 
     const target=message.mentions.members.first();
@@ -1794,10 +1802,10 @@ client.on("interactionCreate",async i=>{
   try{
     if(i.isChatInputCommand()){
 
-      // أمر السلاش /ثريد
+      // أمر السلاش /ثريد: الإدارة العليا أو الرتبة المحددة من اللوحة داخل الروم المحدد
       if(i.commandName==="ثريد"){
-        if(!manager(i.member)){
-          return i.reply({content:"الأمر هذا للإدارة العليا فقط.",ephemeral:true});
+        if(!canCreateThread(i.member,i.channelId)){
+          return i.reply({content:"الأمر هذا مخصص للإدارة العليا أو للرتبة المحددة في الروم المحدد من لوحة التحكم.",ephemeral:true});
         }
 
         await i.deferReply({ephemeral:true});
