@@ -2216,7 +2216,8 @@ function startDashboardApi(){
       res.writeHead(200);return res.end(JSON.stringify({guilds}));
     }catch(error){
       console.error("Dashboard API error:",error);
-      res.writeHead(500);return res.end(JSON.stringify({error:"حدث خطأ أثناء جلب رومات Discord."}));
+      const detail=String(error?.message||error||"Unknown error").slice(0,350);
+      res.writeHead(500);return res.end(JSON.stringify({error:"تعذر جلب رومات Discord: "+detail}));
     }
   });
   const port=Number(process.env.SERVER_PORT)||Number(process.env.PORT)||3000;
