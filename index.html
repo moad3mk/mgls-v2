@@ -24,10 +24,7 @@
  <div class="navlabel">القائمة الرئيسية</div>
  <nav class="nav">
  <button class="active" data-page="home"><span class="ico">⌂</span>الرئيسية</button>
- <button data-page="commands"><span class="ico">⚙</span>صلاحيات الأوامر</button>
- <button data-page="tickets"><span class="ico">🎫</span>إدارة التكتات</button>
- <button data-page="apps"><span class="ico">📝</span>التقديمات</button>
- <button data-page="staff"><span class="ico">🛡</span>الإدارة والحضور</button>
+ <button data-page="roles"><span class="ico">🛡</span>الرتب والصلاحيات</button>
  <button data-page="channels"><span class="ico">#</span>القنوات</button>
  </nav>
  <div class="sidebottom">مجلس الشيوخ v2<br>إدارة آمنة • تحديثات مباشرة</div>
@@ -37,63 +34,35 @@
  <section class="page active" id="page-home">
   <div class="grid">
    <div class="card stat"><div class="label">حالة الاتصال</div><strong class="status"><i class="dot"></i> قاعدة البيانات</strong><small>متصل عند نجاح الإعداد</small></div>
-   <div class="card stat"><div class="label">أنظمة التحكم</div><strong>6</strong><small>أقسام قابلة للتعديل</small></div>
+   <div class="card stat"><div class="label">أنظمة التحكم</div><strong>2</strong><small>رتب وقنوات أساسية</small></div>
    <div class="card stat"><div class="label">آخر حفظ</div><strong id="lastSaved">—</strong><small>توقيت محلي</small></div>
    <div class="card stat"><div class="label">حالة الإعدادات</div><strong id="configState">—</strong><small>من Supabase</small></div>
    <div class="card wide"><h2>مرحباً في مركز إدارة مجلس الشيوخ</h2><p class="sub">من هنا تقدر تتحكم في الرتب التي تستخدم أوامر البوت، والرتب التي تستلم التكتات، وصلاحيات الإدارة والحضور. احفظ التغييرات لتصل إلى البوت بعد ربطه بقاعدة البيانات.</p><div class="notice">مهم: لا تشارك مفاتيح Supabase السرية أو توكن البوت مع أي شخص. الموقع يستخدم المفتاح العام فقط، والبوت يحتفظ بالمفتاح السري داخل متغيرات الاستضافة.</div></div>
    <div class="card narrow"><h2>الحساب الحالي</h2><p class="sub" id="accountInfo">جارٍ التحقق من صلاحيات الحساب...</p><button class="btn danger" id="logoutBtn2">تسجيل الخروج</button></div>
   </div>
  </section>
- <section class="page" id="page-commands">
-  <div class="sectionhead"><div><h2>صلاحيات الأوامر</h2><div class="sub">اكتب ID كل رتبة في سطر مستقل. تقدر تضيف أكثر من رتبة.</div></div></div>
+ <section class="page" id="page-roles">
+  <div class="sectionhead"><div><h2>الرتب والصلاحيات الأساسية</h2><div class="sub">عدّل الرتب المهمة فقط. كل رتبة تكتب ID متاعها في سطر.</div></div></div>
   <div class="card"><div class="rolegrid">
-   <div class="field"><label>رتب استخدام أوامر التحذير والعرض والمسح</label><textarea id="warningCommandRoles" placeholder="1570000000000000000"></textarea></div>
-   <div class="field"><label>رتب اتخاذ قرار التحذير</label><textarea id="warningDecisionRoles" placeholder="1570000000000000000"></textarea></div>
-   <div class="field"><label>رتب الإدارة العليا</label><textarea id="managers" placeholder="1570000000000000000"></textarea></div>
-   <div class="field"><label>رتب صلاحية الموظفين</label><textarea id="staff" placeholder="1570000000000000000"></textarea></div>
-  </div><div class="savebar"><span class="msg" id="commandsMsg">التغييرات لا تُطبّق إلا بعد الحفظ وربط البوت.</span><button class="btn primary" data-save>حفظ الصلاحيات</button></div></div>
- </section>
- <section class="page" id="page-tickets">
-  <div class="sectionhead"><div><h2>إدارة التكتات</h2><div class="sub">حدد الرتب التي يمكنها استلام كل نوع من التكتات.</div></div></div>
-  <div class="card"><div class="rolegrid">
-   <div class="field"><label>رتب استلام تكتات الدعم العادية</label><textarea id="normalTicketClaimRoles"></textarea></div>
-   <div class="field"><label>رتب استلام تكتات الإدارة</label><textarea id="adminTicketClaimRoles"></textarea></div>
-   <div class="field"><label>رتب طاقم الدعم الفني</label><textarea id="staffTicketRoles"></textarea></div>
-  </div><div class="savebar"><span class="msg" id="ticketsMsg">تقدر تحط أكثر من ID، كل ID في سطر.</span><button class="btn primary" data-save>حفظ إعدادات التكتات</button></div></div>
- </section>
- <section class="page" id="page-apps">
-  <div class="sectionhead"><div><h2>إعدادات التقديمات</h2><div class="sub">الرتب المسؤولة عن مراجعة الطلبات والرتبة التي يحصل عليها المقبول.</div></div></div>
-  <div class="card"><div class="rolegrid">
-   <div class="field"><label>رتب قبول ورفض طلبات التقديم</label><textarea id="applicationDecisionRoles"></textarea></div>
-   <div class="field"><label>رتبة المقبولين</label><textarea id="acceptedRole" placeholder="ضع ID رتبة واحدة"></textarea></div>
-   <div class="field"><label>رتب إدارة طلبات تيك توك</label><textarea id="tiktokDecisionRoles"></textarea></div>
-   <div class="field"><label>رتبة المقبولين في تيك توك</label><textarea id="tiktokAcceptedRole"></textarea></div>
-  </div><div class="savebar"><span class="msg" id="appsMsg">راجع IDs قبل الحفظ.</span><button class="btn primary" data-save>حفظ إعدادات التقديمات</button></div></div>
- </section>
- <section class="page" id="page-staff">
-  <div class="sectionhead"><div><h2>الإدارة والحضور</h2><div class="sub">تحكم في من يستطيع تسجيل الحضور وإدارة التحذيرات والفصل.</div></div></div>
-  <div class="card"><div class="rolegrid">
-   <div class="field"><label>الرتب المسموح لها بتسجيل الحضور</label><textarea id="attendanceRoles"></textarea></div>
-   <div class="field"><label>رتب إصدار التحذيرات الإدارية</label><textarea id="warningRoles"></textarea></div>
-   <div class="field"><label>الرتب المستثناة من الفصل</label><textarea id="dismissalKeepRoles"></textarea></div>
-   <div class="field"><label>رتبة البلاك ليست</label><textarea id="blacklistRole"></textarea></div>
-  </div><div class="savebar"><span class="msg" id="staffMsg">حافظ على رتبة مالك السيرفر خارج أي إعداد يسبب إزالة صلاحياته.</span><button class="btn primary" data-save>حفظ إعدادات الإدارة</button></div></div>
+   <div class="field"><label>الإدارة العليا — صلاحية التحكم</label><textarea id="managers" placeholder="ID رتبة الإدارة العليا"></textarea></div>
+   <div class="field"><label>طاقم الدعم — صلاحية الموظفين</label><textarea id="staff" placeholder="ID رتبة طاقم الدعم"></textarea></div>
+   <div class="field"><label>استلام التكتات العادية</label><textarea id="normalTicketClaimRoles" placeholder="ID الرتبة"></textarea></div>
+   <div class="field"><label>استلام تكتات الإدارة</label><textarea id="adminTicketClaimRoles" placeholder="ID الرتبة"></textarea></div>
+   <div class="field"><label>قبول ورفض التقديمات</label><textarea id="applicationDecisionRoles" placeholder="ID الرتبة"></textarea></div>
+   <div class="field"><label>الرتبة التي يحصل عليها المقبول</label><textarea id="acceptedRole" placeholder="ID رتبة واحدة"></textarea></div>
+  </div><div class="savebar"><span class="msg">هذه أهم الرتب المستخدمة في الإدارة والتكتات والتقديمات.</span><button class="btn primary" data-save>حفظ الرتب</button></div></div>
  </section>
  <section class="page" id="page-channels">
   <div class="sectionhead"><div><h2>إعدادات القنوات</h2><div class="sub">اختار الروم مباشرة من قنوات السيرفر المتاحة للبوت.</div></div><button class="btn" id="refreshChannels">↻ تحديث الرومات</button></div>
   <div class="card"><div class="rolegrid">
-   <div class="field"><label>روم لوحة التكتات</label><select id="ticket"><option value="">جارٍ تحميل الرومات...</option></select></div>
-   <div class="field"><label>روم لوحة التقديمات</label><select id="apps"><option value="">جارٍ تحميل الرومات...</option></select></div>
-   <div class="field"><label>روم استقبال طلبات التقديم</label><select id="applicationsInbox"><option value="">جارٍ تحميل الرومات...</option></select></div>
-   <div class="field"><label>روم تكتات الإدارة</label><select id="adminTicket"><option value="">جارٍ تحميل الرومات...</option></select></div>
-   <div class="field"><label>روم الحضور</label><select id="attendanceChannel"><option value="">جارٍ تحميل الرومات...</option></select></div>
-   <div class="field"><label>روم الاقتراحات</label><select id="suggestions"><option value="">جارٍ تحميل الرومات...</option></select></div>
-   <div class="field"><label>روم استقبال طلبات تيك توك</label><select id="tiktokInbox"><option value="">جارٍ تحميل الرومات...</option></select></div>
-   <div class="field"><label>روم لوحة الرتب (Girl / MAN)</label><select id="genderPanel"><option value="">جارٍ تحميل الرومات...</option></select></div>
-   <div class="field"><label>روم لوحة تيك توك</label><select id="tiktokPanel"><option value="">جارٍ تحميل الرومات...</option></select></div>
-   <div class="field"><label>روم إعلان التحذيرات</label><select id="warningAnnouncement"><option value="">جارٍ تحميل الرومات...</option></select></div>
-   <div class="field"><label>روم سجل الدخول والخروج</label><select id="joinLeaveLog"><option value="">جارٍ تحميل الرومات...</option></select></div>
-  </div><div class="savebar"><span class="msg" id="channelsMsg">القائمة تُحمّل من سيرفر Discord؛ اختار الروم ثم احفظ.</span><button class="btn primary" data-save>حفظ القنوات</button></div></div>
+   <div class="field"><label>لوحة التكتات</label><select id="ticket"><option value="">بانتظار صلاحية المدير...</option></select></div>
+   <div class="field"><label>لوحة التقديمات</label><select id="apps"><option value="">بانتظار صلاحية المدير...</option></select></div>
+   <div class="field"><label>استقبال طلبات التقديم</label><select id="applicationsInbox"><option value="">بانتظار صلاحية المدير...</option></select></div>
+   <div class="field"><label>تكتات الإدارة</label><select id="adminTicket"><option value="">بانتظار صلاحية المدير...</option></select></div>
+   <div class="field"><label>الحضور</label><select id="attendanceChannel"><option value="">بانتظار صلاحية المدير...</option></select></div>
+   <div class="field"><label>الاقتراحات</label><select id="suggestions"><option value="">بانتظار صلاحية المدير...</option></select></div>
+   <div class="field"><label>لوحة الرتب (Girl / MAN)</label><select id="genderPanel"><option value="">بانتظار صلاحية المدير...</option></select></div>
+  </div>  </div><div class="savebar"><span class="msg" id="channelsMsg">القائمة تُحمّل من سيرفر Discord؛ اختار الروم ثم احفظ.</span><button class="btn primary" data-save>حفظ القنوات</button></div></div>
  </section>
  <footer class="sub" style="text-align:center;margin-top:28px">مجلس الشيوخ v2 • لوحة تحكم خاصة</footer>
 </main></div>
@@ -104,7 +73,7 @@ const SUPABASE_ANON_KEY='sb_publishable_jGHdf9GAnpSpeXiVpvVYEQ_AeJlGVRg';
 const BOT_API_URL='https://15bcp2lgtq.apps.bot-hosting.cloud'; // يُستبدل برابط استضافة البوت بعد تفعيله
 const sb=(SUPABASE_URL.startsWith('https://')&&!SUPABASE_URL.includes('YOUR_'))?createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
 const $=id=>document.getElementById(id);
-const fields=['normalTicketClaimRoles','adminTicketClaimRoles','warningCommandRoles','warningDecisionRoles','managers','staff','staffTicketRoles','applicationDecisionRoles','acceptedRole','tiktokDecisionRoles','tiktokAcceptedRole','attendanceRoles','warningRoles','dismissalKeepRoles','blacklistRole','ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','tiktokInbox','genderPanel','tiktokPanel','warningAnnouncement','joinLeaveLog'];
+const fields=['normalTicketClaimRoles','adminTicketClaimRoles','managers','staff','applicationDecisionRoles','acceptedRole','ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','genderPanel'];
 const defaults={normalTicketClaimRoles:['1573739553859313754'],adminTicketClaimRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],warningCommandRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],warningDecisionRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],managers:['1573647208329248891','1525782623941558373'],staff:['1572711098074013887'],attendanceRoles:['1572711098074013887','1573739553859313754','1573647208329248891','1525782623941558373','1572711139312140420','1572711079555891250','1576349155868020867'],warningRoles:['1576199874217771158','1576199926310768650','1576199964630061228'],dismissalKeepRoles:['1574842647741341924','1573071505523482685','1574842690523111434'],blacklistRole:'1577357249129619566',ticket:'1572379773789802516',apps:'1572379768522014770',applicationsInbox:'1572379769780314123',adminTicket:'1576015693927686185',attendanceChannel:'1578294201819594904',suggestions:'1576617844337279036',tiktokInbox:'1576625003527413881',genderPanel:'1576282837458358332',tiktokPanel:'1576624836170481724',warningAnnouncement:'1572379819792933025',joinLeaveLog:'1573315813383864371',applicationDecisionRoles:[],acceptedRole:'1573739553859313754',tiktokDecisionRoles:['1525782623941558373','1572711079555891250','1572711139312140420'],tiktokAcceptedRole:'1576603722610507776',staffTicketRoles:[]};
 let config={...defaults},user=null;
 function parseValue(v){return v.includes('\n')?v.split(/\s+/).filter(Boolean):v.trim();}
@@ -113,7 +82,26 @@ function readValue(k){const el=$(k);if(!el)return null;const v=el.value.trim();i
 function loadForm(){fields.forEach(k=>putValue(k,config[k]??defaults[k]??''));}
 function setStatus(text){$('configState').textContent=text;}
 async function checkAccess(){if(!sb){$('loginMsg').textContent='لازم تضيف بيانات Supabase في ملف الموقع أولاً.';return;}const {data:{session}}=await sb.auth.getSession();if(!session)return;user=session.user;await showDashboard();}
-async function showDashboard(){ $('login').classList.add('hidden');$('dashboard').classList.remove('hidden');$('userLabel').textContent=user.user_metadata?.full_name||user.user_metadata?.name||'Discord User';$('accountInfo').textContent='Discord ID: '+(user.user_metadata?.provider_id||user.identities?.[0]?.identity_data?.sub||'تحقق من إعدادات OAuth');const {data:admin,error:ae}=await sb.from('dashboard_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(ae||!admin){$('accountInfo').innerHTML+='\nالحساب غير مضاف لقائمة المدراء بعد. أضف UUID الظاهر في جلسة Supabase إلى جدول dashboard_admins من SQL Editor.';setStatus('بانتظار الصلاحية');return;}const {data,error}=await sb.from('bot_settings').select('config,updated_at').eq('id','main').maybeSingle();if(error){setStatus('تعذر تحميل الإعدادات');console.error(error);return;}if(data?.config)config={...defaults,...data.config};loadForm();$('lastSaved').textContent=data?.updated_at?new Date(data.updated_at).toLocaleTimeString('ar-LY'):'—';setStatus(data?'تم التحميل':'إعدادات افتراضية');$('accountInfo').textContent='تم التحقق من صلاحية حسابك. يمكنك تعديل إعدادات البوت.';await loadChannelOptions();}
+async function showDashboard(){
+ $('login').classList.add('hidden');$('dashboard').classList.remove('hidden');
+ $('userLabel').textContent=user.user_metadata?.full_name||user.user_metadata?.name||'Discord User';
+ $('accountInfo').innerHTML='Discord ID: '+(user.user_metadata?.provider_id||user.identities?.[0]?.identity_data?.sub||'غير متاح')+'<br><br><b>Supabase UUID:</b><br><code style="direction:ltr;display:block;word-break:break-all;color:#cfc2ff">'+user.id+'</code>';
+ const {data:admin,error:ae}=await sb.from('dashboard_admins').select('user_id').eq('user_id',user.id).maybeSingle();
+ if(ae||!admin){
+  $('accountInfo').innerHTML+='<br><br><b style="color:#ffb86b">الحساب غير مضاف كمدير.</b><br>لازم نضيف UUID أعلاه لجدول dashboard_admins في Supabase. إلى أن نضيفه، الرومات لن تُحمّل.';
+  setStatus('بانتظار صلاحية المدير');
+  ['ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','genderPanel'].forEach(id=>{const el=$(id);if(el)el.innerHTML='<option value="">أضف حسابك كمدير أولاً</option>';});
+  $('channelsMsg').textContent='الرومات لا تُحمّل لأن حساب Discord الحالي غير مضاف لقائمة المدراء.';
+  return;
+ }
+ const {data,error}=await sb.from('bot_settings').select('config,updated_at').eq('id','main').maybeSingle();
+ if(error){setStatus('تعذر تحميل الإعدادات');console.error(error);return;}
+ if(data?.config)config={...defaults,...data.config};
+ loadForm();$('lastSaved').textContent=data?.updated_at?new Date(data.updated_at).toLocaleTimeString('ar-LY'):'—';
+ setStatus(data?'تم التحميل':'إعدادات افتراضية');
+ $('accountInfo').textContent='تم التحقق من صلاحية حسابك. يمكنك تعديل إعدادات البوت.';
+ await loadChannelOptions();
+}
 async function loadChannelOptions(){
  const ids=['ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','tiktokInbox','genderPanel','tiktokPanel','warningAnnouncement','joinLeaveLog'];
  if(!BOT_API_URL||BOT_API_URL.includes('YOUR-BOT-HOST-DOMAIN')){
@@ -140,7 +128,7 @@ async function loadChannelOptions(){
    el.value=selected;
   }
   $('channelsMsg').textContent='تم تحميل رومات السيرفر. اختار الروم ثم اضغط حفظ القنوات.';
- }catch(error){$('channelsMsg').textContent='تعذر تحميل الرومات: '+error.message;console.error('Channel loading error:',error);}
+ }catch(error){const ids=['ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','genderPanel'];ids.forEach(id=>{const el=$(id);if(el)el.innerHTML='<option value="">'+error.message+'</option>';});$('channelsMsg').textContent='تعذر تحميل الرومات: '+error.message;console.error('Channel loading error:',error);}
 }
 async function login(){if(!sb){$('loginMsg').textContent='بيانات Supabase غير مضافة بعد.';return;}const {error}=await sb.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.origin+location.pathname,scopes:'identify'}});if(error)$('loginMsg').textContent=error.message;}
 async function logout(){if(sb)await sb.auth.signOut();location.reload();}
