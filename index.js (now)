@@ -2176,13 +2176,12 @@ async function verifyStatsAccess(token){
   const user=await userResponse.json();
   const headers={apikey:SUPABASE_SERVICE_KEY,Authorization:"Bearer "+SUPABASE_SERVICE_KEY};
   const uid=encodeURIComponent(user.id);
-  const [adminResponse,viewerResponse]=await Promise.all([
-    fetch(SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/dashboard_admins?user_id=eq."+uid+"&select=user_id&limit=1",{headers}),
-    fetch(SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/stats_viewers?user_id=eq."+uid+"&select=user_id&limit=1",{headers})
-  ]);
+  const adminResponse=await fetch(SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/dashboard_admins?user_id=eq."+uid+"&select=user_id&limit=1",{headers});
   if(!adminResponse.ok)throw new Error("Could not verify dashboard administrator.");
+  if((await adminResponse.json()).length>0)return true;
+  const viewerResponse=await fetch(SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/stats_viewers?user_id=eq."+uid+"&select=user_id&limit=1",{headers});
   if(!viewerResponse.ok)throw new Error("Could not verify statistics viewer. Create the stats_viewers table in Supabase.");
-  return (await adminResponse.json()).length>0||(await viewerResponse.json()).length>0;
+  return (await viewerResponse.json()).length>0;
 }
 
 async function verifyDashboardAdmin(token){
