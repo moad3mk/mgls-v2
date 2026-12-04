@@ -37,7 +37,7 @@
    <div class="card stat"><div class="label">أنظمة التحكم</div><strong>2</strong><small>رتب وقنوات أساسية</small></div>
    <div class="card stat"><div class="label">آخر حفظ</div><strong id="lastSaved">—</strong><small>توقيت محلي</small></div>
    <div class="card stat"><div class="label">حالة الإعدادات</div><strong id="configState">—</strong><small>من Supabase</small></div>
-   <div class="card wide"><h2>مرحباً في مركز إدارة مجلس الشيوخ</h2><p class="sub">من هنا تقدر تتحكم في الرتب التي تستخدم أوامر البوت، والرتب التي تستلم التكتات، وصلاحيات الإدارة والحضور. احفظ التغييرات لتصل إلى البوت بعد ربطه بقاعدة البيانات.</p><div class="notice">مهم: لا تشارك مفاتيح Supabase السرية أو توكن البوت مع أي شخص. الموقع يستخدم المفتاح العام فقط، والبوت يحتفظ بالمفتاح السري داخل متغيرات الاستضافة.</div></div>
+   <div class="card wide"><h2>مرحباً في مركز إدارة مجلس الشيوخ</h2><p class="sub">من هنا تقدر تتحكم في رتب استلام التكتات، قبول التقديمات، والرتب المسموح لها بأوامر التحذير الإداري. احفظ التغييرات لتصل إلى البوت بعد ربطه بقاعدة البيانات.</p><div class="notice">مهم: لا تشارك مفاتيح Supabase السرية أو توكن البوت مع أي شخص. الموقع يستخدم المفتاح العام فقط، والبوت يحتفظ بالمفتاح السري داخل متغيرات الاستضافة.</div></div>
    <div class="card narrow"><h2>الحساب الحالي</h2><p class="sub" id="accountInfo">جارٍ التحقق من صلاحيات الحساب...</p><button class="btn danger" id="logoutBtn2">تسجيل الخروج</button></div>
   </div>
  </section>
@@ -50,6 +50,7 @@
    <div class="field"><label>🎬 رتب قبول ورفض تقديمات تيك توك</label><textarea id="tiktokDecisionRoles" placeholder="كل ID في سطر"></textarea></div>
    <div class="field"><label>⭐ الرتب التي تُعطى تلقائياً بعد قبول تقديم الإدارة</label><textarea id="acceptedRole" placeholder="كل ID في سطر"></textarea></div>
    <div class="field"><label>⭐ الرتب التي تُعطى تلقائياً بعد قبول تقديم تيك توك</label><textarea id="tiktokAcceptedRole" placeholder="كل ID في سطر"></textarea></div>
+   <div class="field"><label>⚠️ الرتب المسموح لها بأوامر التحذير الإداري (تح / مسح / عرض)</label><textarea id="warningCommandRoles" placeholder="كل ID في سطر"></textarea><div class="hint">هذه الرتب وحدها تقدر تستخدم أوامر تح اداري ومسح تح اداري وعرض اداري.</div></div>
   </div>
   <div class="savebar"><span class="msg">حط ID الرتبة فقط، وكل رتبة في سطر مستقل.</span><button class="btn primary" data-save>حفظ الرتب الأساسية</button></div></div>
  </section>
@@ -74,7 +75,7 @@ const SUPABASE_ANON_KEY='sb_publishable_jGHdf9GAnpSpeXiVpvVYEQ_AeJlGVRg';
 const BOT_API_URL='https://15bcp2lgtq.apps.bot-hosting.cloud'; // يُستبدل برابط استضافة البوت بعد تفعيله
 const sb=(SUPABASE_URL.startsWith('https://')&&!SUPABASE_URL.includes('YOUR_'))?createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
 const $=id=>document.getElementById(id);
-const fields=['normalTicketClaimRoles','adminTicketClaimRoles','applicationDecisionRoles','acceptedRole','tiktokDecisionRoles','tiktokAcceptedRole','ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','genderPanel'];
+const fields=['normalTicketClaimRoles','adminTicketClaimRoles','applicationDecisionRoles','acceptedRole','tiktokDecisionRoles','tiktokAcceptedRole','warningCommandRoles','ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','genderPanel'];
 const defaults={normalTicketClaimRoles:['1573739553859313754'],adminTicketClaimRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],warningCommandRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],warningDecisionRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],managers:['1573647208329248891','1525782623941558373'],staff:['1572711098074013887'],attendanceRoles:['1572711098074013887','1573739553859313754','1573647208329248891','1525782623941558373','1572711139312140420','1572711079555891250','1576349155868020867'],warningRoles:['1576199874217771158','1576199926310768650','1576199964630061228'],dismissalKeepRoles:['1574842647741341924','1573071505523482685','1574842690523111434'],blacklistRole:'1577357249129619566',ticket:'1572379773789802516',apps:'1572379768522014770',applicationsInbox:'1572379769780314123',adminTicket:'1576015693927686185',attendanceChannel:'1578294201819594904',suggestions:'1576617844337279036',tiktokInbox:'1576625003527413881',genderPanel:'1576282837458358332',tiktokPanel:'1576624836170481724',warningAnnouncement:'1572379819792933025',joinLeaveLog:'1573315813383864371',applicationDecisionRoles:[],acceptedRole:'1573739553859313754',tiktokDecisionRoles:['1525782623941558373','1572711079555891250','1572711139312140420'],tiktokAcceptedRole:'1576603722610507776',threadWriteRoles:['1572711139312140420','1572711079555891250','1525782623941558373','1576349155868020867'],staffTicketRoles:[]};
 let config={...defaults},user=null;
 function parseValue(v){return v.includes('\n')?v.split(/\s+/).filter(Boolean):v.trim();}
@@ -112,7 +113,9 @@ async function loadChannelOptions(){
  try{
   const {data:{session}}=await sb.auth.getSession();if(!session)throw new Error('انتهت جلسة تسجيل الدخول.');
   const response=await fetch(BOT_API_URL.replace(/\/$/,'')+'/api/channels',{headers:{Authorization:'Bearer '+session.access_token}});
-  const body=await response.json();if(!response.ok)throw new Error(body.error||'تعذر جلب الرومات');
+  const raw=await response.text();let body={};try{body=raw?JSON.parse(raw):{};}catch{throw new Error('استجابة غير مفهومة من خادم البوت (HTTP '+response.status+'). تأكد أن البوت يعمل وأن رابط API صحيح.');}
+  if(!response.ok)throw new Error(body.error||('خادم البوت رجّع HTTP '+response.status));
+  if(!Array.isArray(body.guilds)||!body.guilds.length)throw new Error('البوت متصل لكن لم يرجّع أي سيرفر. تأكد أن البوت داخل السيرفر المطلوب.');
   for(const id of ids){
    const el=$(id);if(!el)continue;const selected=String(config[id]||'');el.replaceChildren();
    const empty=document.createElement('option');empty.value='';empty.textContent='— اختار روم —';el.appendChild(empty);
