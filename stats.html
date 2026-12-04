@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إحصائيات مجلس الشيوخ</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141c31;--line:#26334f;--muted:#9aa8c2;--text:#eef3ff;--purple:#8b5cf6;--green:#22c55e;--red:#ef4444}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#20264a 0,transparent 35%),var(--bg);color:var(--text);font-family:system-ui,Tahoma,Arial,sans-serif}
+.wrap{max-width:1180px;margin:auto;padding:22px}.top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+h1{font-size:24px;margin:0}.sub,.muted{color:var(--muted);font-size:13px}.brand{display:flex;align-items:center;gap:12px}
+button,input,select{font:inherit;border:1px solid var(--line);border-radius:12px;background:#0f172a;color:var(--text);padding:11px 13px}
+button{cursor:pointer;background:var(--purple);border:0;font-weight:700}.ghost{background:#202b45;border:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+.card{background:linear-gradient(145deg,#18223b,#111a2d);border:1px solid var(--line);border-radius:18px;padding:17px;min-width:0}
+.metric{font-size:25px;font-weight:800;margin-top:9px;direction:ltr;text-align:right}.label{color:var(--muted);font-size:13px}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0}
+h2{font-size:17px;margin:0 0 13px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:650px}th,td{padding:12px 10px;border-bottom:1px solid var(--line);text-align:right;font-size:13px}th{color:#b9c6df;font-weight:700}
+.pill{display:inline-block;padding:4px 9px;border-radius:30px;background:#183b2b;color:#86efac;font-size:11px}.pill.red{background:#42202a;color:#fda4af}
+#login{max-width:430px;margin:10vh auto;text-align:center;padding:28px}.hidden{display:none!important}.warning{border-right:3px solid var(--red);padding:10px 12px;background:#281b2b;border-radius:10px;margin:8px 0;font-size:13px}
+.empty{text-align:center;color:var(--muted);padding:25px}.foot{color:var(--muted);font-size:12px;text-align:center;margin:25px}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wrap{padding:14px}h1{font-size:20px}.metric{font-size:21px}}
+@media(max-width:420px){.grid{gap:8px}.card{padding:12px}.metric{font-size:19px}}
+</style></head>
+<body>
+<div id="login" class="card">
+<div style="font-size:42px">🏛️</div><h1>إحصائيات مجلس الشيوخ</h1>
+<p class="muted">سجّل الدخول بحساب Discord المصرّح له لمشاهدة تقارير الدوام.</p>
+<button id="loginBtn">تسجيل الدخول بواسطة Discord</button><p id="loginError" class="muted"></p>
+</div>
+<main id="app" class="wrap hidden">
+<header class="top">
+<div class="brand"><div style="font-size:34px">🏛️</div><div><h1>إحصائيات مجلس الشيوخ</h1><div class="sub">تقارير الدوام والنشاط اليومي</div></div></div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="userName" class="muted"></span><button id="refreshBtn" class="ghost">تحديث الآن</button><button id="logoutBtn" class="ghost">خروج</button></div>
+</header>
+<div class="controls">
+<label for="day">اليوم:</label><input type="date" id="day">
+<label for="memberFilter">الإداري:</label><select id="memberFilter"><option value="all">كل الإداريين</option></select>
+<span class="sub" id="updated">بانتظار البيانات...</span>
+</div>
+<section class="grid">
+<div class="card"><div class="label">إجمالي ساعات الدوام</div><div class="metric" id="totalHours">—</div></div>
+<div class="card"><div class="label">الرسائل أثناء الدوام</div><div class="metric" id="totalMessages">—</div></div>
+<div class="card"><div class="label">النشاط الصوتي</div><div class="metric" id="totalVoice">—</div></div>
+<div class="card"><div class="label">أوامر تايم</div><div class="metric" id="totalTime">—</div></div>
+</section>
+<section class="card" style="margin-bottom:14px"><h2>ملخص الإداريين لليوم</h2><div class="tablewrap"><table><thead><tr><th>الإداري</th><th>الحالة</th><th>مدة الدوام</th><th>الرسائل</th><th>الصوتي</th><th>تحذيرات تلقاها</th><th>تايم</th></tr></thead><tbody id="dailyRows"></tbody></table></div><div id="dailyEmpty" class="empty hidden">ما فيش بيانات لهذا اليوم.</div></section>
+<section class="card" style="margin-bottom:14px"><h2>سجل أوامر التحذير</h2><div class="sub">من استخدم أمر التحذير، وعلى من، ووقت الاستخدام.</div><div id="warningRows" style="margin-top:12px"></div><div id="warningEmpty" class="empty hidden">لا توجد أوامر تحذير مسجلة في هذا اليوم.</div></section>
+<section class="card"><h2>سجل الحضور والخروج</h2><div class="tablewrap"><table><thead><tr><th>الإداري</th><th>الدخول</th><th>الخروج</th><th>المدة</th><th>الحالة</th></tr></thead><tbody id="shiftRows"></tbody></table></div><div id="shiftEmpty" class="empty hidden">لا توجد سجلات حضور لهذا اليوم.</div></section>
+<div class="foot">يتم تحديث البيانات تلقائياً كل 15 ثانية • التوقيت المحلي: ليبيا</div>
+</main>
+<script type="module">
+import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const SUPABASE_URL='https://zppvefjcgmfbwpmwoorx.supabase.co';
+const SUPABASE_KEY='sb_publishable_jGHdf9GAnpSpeXiVpvVYEQ_AeJlGVRg';
+const API='https://15bcp2lgtq.apps.bot-hosting.cloud';
+const sb=createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+let payload={sessions:[],completed:[],events:[]},accessToken=null;
+const tz='Africa/Tripoli';
+function key(t){return new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));}
+function localDate(){return key(Date.now());}
+function dateBounds(k){const [y,m,d]=k.split('-').map(Number);const start=new Date(Date.UTC(y,m-1,d)-2*3600000).getTime();return [start,start+86400000];}
+function fmt(ms){ms=Math.max(0,ms||0);const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000);return h+' س '+m+' د';}
+function clock(t){return t?new Intl.DateTimeFormat('ar-LY',{timeZone:tz,dateStyle:'short',timeStyle:'short'}).format(new Date(t)):'—';}
+function durationForDay(s,start,end,now){const a=Number(s.startedAt),b=Number(s.endedAt||now);return Math.max(0,Math.min(b,end)-Math.max(a,start));}
+function eventCount(type,userId,start,end){return payload.events.filter(e=>e.type===type&&e.userId===userId&&e.timestamp>=start&&e.timestamp<end).length;}
+function aggregate(day,filter){
+ const [start,end]=dateBounds(day),now=Date.now();
+ const shifts=[...payload.completed,...payload.sessions.map(x=>({...x,active:true}))];
+ const ids=new Set([...shifts.map(x=>x.userId),...payload.events.map(x=>x.userId)]);
+ if(filter!=='all'){ids.clear();ids.add(filter);}
+ const rows=[];
+ for(const id of ids){
+  const own=shifts.filter(x=>x.userId===id);
+  const relevant=own.filter(x=>Number(x.startedAt)<end&&Number(x.endedAt||now)>start);
+  const duration=relevant.reduce((n,x)=>n+durationForDay(x,start,end,now),0);
+  const messages=eventCount('message',id,start,end);
+  const times=eventCount('time',id,start,end);
+  const warningsReceived=eventCount('warning_received',id,start,end);
+  const voice=payload.events.filter(e=>e.type==='voice'&&e.userId===id).reduce((n,e)=>{
+   const a=Number(e.startAt||e.timestamp-e.durationMs),b=Number(e.timestamp);
+   return n+Math.max(0,Math.min(b,end)-Math.max(a,start));
+  },0)+payload.sessions.filter(x=>x.userId===id&&x.voiceJoinedAt).reduce((n,x)=>n+Math.max(0,Math.min(now,end)-Math.max(Number(x.voiceJoinedAt),start)),0);
+  const active=payload.sessions.some(x=>x.userId===id);
+  if(duration||messages||times||warningsReceived||voice||relevant.length)rows.push({id,duration,messages,times,warningsReceived,voice,active,shifts:relevant});
+ }
+ return {rows,start,end,now};
+}
+function render(){
+ const day=$('day').value||localDate(),filter=$('memberFilter').value;
+ const {rows,start,end,now}=aggregate(day,filter);
+ const total=key(now)===day;
+ $('totalHours').textContent=fmt(rows.reduce((n,x)=>n+x.duration,0));
+ $('totalMessages').textContent=rows.reduce((n,x)=>n+x.messages,0).toLocaleString('ar');
+ $('totalVoice').textContent=fmt(rows.reduce((n,x)=>n+x.voice,0));
+ $('totalTime').textContent=rows.reduce((n,x)=>n+x.times,0).toLocaleString('ar');
+ $('dailyRows').innerHTML=rows.map(x=>'<tr><td><code>'+x.id+'</code></td><td>'+(x.active?'<span class="pill">مسجل الآن</span>':'<span class="pill red">غير مسجل</span>')+'</td><td>'+fmt(x.duration)+'</td><td>'+x.messages+'</td><td>'+fmt(x.voice)+'</td><td>'+x.warningsReceived+'</td><td>'+x.times+'</td></tr>').join('');
+ $('dailyEmpty').classList.toggle('hidden',rows.length>0);
+ const warningEvents=payload.events.filter(e=>e.type==='warning'&&e.timestamp>=start&&e.timestamp<end&&(filter==='all'||e.userId===filter));
+ $('warningRows').innerHTML=warningEvents.sort((a,b)=>b.timestamp-a.timestamp).map(e=>'<div class="warning"><b>المستخدم:</b> <code>'+e.userId+'</code> &nbsp; <b>على:</b> <code>'+e.targetId+'</code><br><b>الوقت:</b> '+clock(e.timestamp)+'<br><b>السبب:</b> '+escapeHtml(e.reason||'غير محدد')+'</div>').join('');
+ $('warningEmpty').classList.toggle('hidden',warningEvents.length>0);
+ const shifts=[...payload.completed,...payload.sessions.map(x=>({...x,active:true}))].filter(x=>x.startedAt<end&&(x.endedAt||now)>start&&(filter==='all'||x.userId===filter)).sort((a,b)=>b.startedAt-a.startedAt);
+ $('shiftRows').innerHTML=shifts.map(x=>'<tr><td><code>'+x.userId+'</code></td><td>'+clock(x.startedAt)+'</td><td>'+clock(x.endedAt)+'</td><td>'+fmt(durationForDay(x,start,end,now))+'</td><td>'+(x.active?'<span class="pill">مستمر</span>':'<span class="pill red">خرج</span>')+'</td></tr>').join('');
+ $('shiftEmpty').classList.toggle('hidden',shifts.length>0);
+}
+function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function load(){
+ if(!accessToken)return;
+ try{
+  const r=await fetch(API+'/api/attendance-stats',{headers:{Authorization:'Bearer '+accessToken}});
+  const j=await r.json();if(!r.ok)throw new Error(j.error||'تعذر تحميل البيانات');
+  payload=j;
+  const ids=[...new Set([...j.sessions,...j.completed,...j.events].map(x=>x.userId).filter(Boolean))];
+  const old=$('memberFilter').value;
+  $('memberFilter').innerHTML='<option value="all">كل الإداريين</option>'+ids.map(id=>'<option value="'+id+'">'+id+'</option>').join('');
+  $('memberFilter').value=ids.includes(old)?old:'all';
+  render();$('updated').textContent='آخر تحديث: '+clock(Date.now());
+ }catch(e){$('updated').textContent=e.message;}
+}
+async function enter(session){
+ accessToken=session.access_token;$('login').classList.add('hidden');$('app').classList.remove('hidden');
+ $('userName').textContent=session.user?.user_metadata?.full_name||'حساب Discord';
+ $('day').value=localDate();await load();setInterval(load,15000);
+}
+$('loginBtn').onclick=async()=>{const {error}=await sb.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.href.split('?')[0],scopes:'identify'}});if(error)$('loginError').textContent=error.message;};
+$('logoutBtn').onclick=async()=>{await sb.auth.signOut();location.reload();};
+$('refreshBtn').onclick=load;$('day').onchange=render;$('memberFilter').onchange=render;
+const {data:{session}}=await sb.auth.getSession();if(session)await enter(session);
+sb.auth.onAuthStateChange(async(_e,session)=>{if(session&&!accessToken)await enter(session);});
+</script></body></html>
