@@ -1867,7 +1867,7 @@ client.on("interactionCreate",async i=>{
         return i.reply({content:"ما عندكش صلاحية استخدام أمر البلاك ليست.",ephemeral:true});
       }
 
-      if(!manager(i.member)){
+      if(!manager(i.member)&&!["فصل","بلاك-ليست"].includes(i.commandName)){
         return i.reply({content:"الأمر مخصص للإدارة أو لمديري السيرفر.",ephemeral:true});
       }
 
