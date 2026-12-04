@@ -356,7 +356,7 @@ async function attendanceLogout(i){
   if(session.voiceJoinedAt){
     const elapsed=now-session.voiceJoinedAt;
     session.voiceMs=(session.voiceMs||0)+elapsed;
-    db.attendance.events.push({type:"voice",userId,timestamp:now,durationMs:elapsed});
+    db.attendance.events.push({type:"voice",userId,startAt:session.voiceJoinedAt,timestamp:now,durationMs:elapsed});
     session.voiceJoinedAt=null;
   }
 
@@ -1325,6 +1325,7 @@ async function addAdminWarning({guild,target,moderator,reason,reply}){
 
   if(targetSession&&warningTimestamp>=targetSession.startedAt){
     targetSession.warningCount=(targetSession.warningCount||0)+1;
+    db.attendance.events.push({type:"warning_received",userId:target.id,moderatorId:mid,targetId:target.id,reason:reason.trim(),timestamp:warningTimestamp});
   }
 
   const count=warnings.length;
