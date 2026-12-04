@@ -1311,7 +1311,9 @@ async function addAdminWarning({guild,target,moderator,reason,reply}){
   const warnings=getWarnings(target.id);
   const warningTimestamp=Date.now();
 
-  db.attendance.events.push({type:"warning",userId:mid,targetId:target.id,reason:reason.trim(),timestamp:warningTimestamp});
+  if(db.attendance.sessions[mid]&&warningTimestamp>=db.attendance.sessions[mid].startedAt){
+    db.attendance.events.push({type:"warning",userId:mid,targetId:target.id,reason:reason.trim(),timestamp:warningTimestamp});
+  }
   warnings.push({
     reason:reason.trim(),
     moderator:mid,
