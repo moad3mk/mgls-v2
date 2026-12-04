@@ -2218,7 +2218,23 @@ function startDashboardApi(){
         const token=(req.headers.authorization||"").replace(/^Bearer\s+/i,"").trim();
         if(!token){res.writeHead(401);return res.end(JSON.stringify({error:"سجّل الدخول أولاً."}));}
         if(!await verifyStatsAccess(token)){res.writeHead(403);return res.end(JSON.stringify({error:"حسابك غير مخوّل لمشاهدة الإحصائيات."}));}
-        res.writeHead(200);return res.end(JSON.stringify({sessions:Object.values(db.attendance.sessions||{}),completed:db.attendance.completed||[],events:db.attendance.events||[],serverTime:Date.now()}));
+        const sessions=Object.values(db.attendance.sessions||{});
+        const completed=db.attendance.completed||[];
+        const events=db.attendance.events||[];
+        const memberIds=[...new Set([
+          ...sessions.map(x=>x.userId),
+          ...completed.map(x=>x.userId),
+          ...events.flatMap(x=>[x.userId,x.targetId])
+        ].filter(Boolean).map(String))];
+        const memberNames={};
+        for(const guild of client.guilds.cache.values()){
+          await Promise.all(memberIds.map(async id=>{
+            const member=await guild.members.fetch(id).catch(()=>null);
+            if(member)memberNames[id]=member.displayName||member.user.globalName||member.user.username;
+          }));
+          break;
+        }
+        res.writeHead(200);return res.end(JSON.stringify({sessions,completed,events,memberNames,serverTime:Date.now()}));
       }catch(error){console.error("Attendance stats API error:",error);res.writeHead(500);return res.end(JSON.stringify({error:"تعذر تحميل الإحصائيات."}));}
     }
     if(req.method!=="GET"||url.pathname!=="/api/channels"){
