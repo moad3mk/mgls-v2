@@ -43,7 +43,7 @@ h2{font-size:17px;margin:0 0 13px}.tablewrap{overflow:auto}table{width:100%;bord
 <div class="card"><div class="label">النشاط الصوتي</div><div class="metric" id="totalVoice">—</div></div>
 <div class="card"><div class="label">أوامر تايم</div><div class="metric" id="totalTime">—</div></div>
 </section>
-<section class="card" style="margin-bottom:14px"><h2>ملخص الإداريين لليوم</h2><div class="tablewrap"><table><thead><tr><th>الإداري</th><th>الحالة</th><th>مدة الدوام</th><th>الرسائل</th><th>الصوتي</th><th>تحذيرات تلقاها</th><th>تايم</th></tr></thead><tbody id="dailyRows"></tbody></table></div><div id="dailyEmpty" class="empty hidden">ما فيش بيانات لهذا اليوم.</div></section>
+<section class="card" style="margin-bottom:14px"><h2>ملخص الإداريين لليوم</h2><div class="tablewrap"><table><thead><tr><th>الإداري</th><th>الحالة</th><th>مدة الدوام</th><th>الرسائل</th><th>الصوتي</th><th>تحذيرات تلقاها</th><th>تحذيرات أصدرها</th><th>تايم</th></tr></thead><tbody id="dailyRows"></tbody></table></div><div id="dailyEmpty" class="empty hidden">ما فيش بيانات لهذا اليوم.</div></section>
 <section class="card" style="margin-bottom:14px"><h2>سجل أوامر التحذير</h2><div class="sub">من استخدم أمر التحذير، وعلى من، ووقت الاستخدام.</div><div id="warningRows" style="margin-top:12px"></div><div id="warningEmpty" class="empty hidden">لا توجد أوامر تحذير مسجلة في هذا اليوم.</div></section>
 <section class="card"><h2>سجل الحضور والخروج</h2><div class="tablewrap"><table><thead><tr><th>الإداري</th><th>الدخول</th><th>الخروج</th><th>المدة</th><th>الحالة</th></tr></thead><tbody id="shiftRows"></tbody></table></div><div id="shiftEmpty" class="empty hidden">لا توجد سجلات حضور لهذا اليوم.</div></section>
 <div class="foot">يتم تحديث البيانات تلقائياً كل 15 ثانية • التوقيت المحلي: ليبيا</div>
@@ -76,13 +76,13 @@ function aggregate(day,filter){
   const duration=relevant.reduce((n,x)=>n+durationForDay(x,start,end,now),0);
   const messages=eventCount('message',id,start,end);
   const times=eventCount('time',id,start,end);
-  const warningsReceived=eventCount('warning_received',id,start,end);
+  const warningsReceived=eventCount('warning_received',id,start,end);\n  const warningsIssued=eventCount('warning',id,start,end);
   const voice=payload.events.filter(e=>e.type==='voice'&&e.userId===id).reduce((n,e)=>{
    const a=Number(e.startAt||e.timestamp-e.durationMs),b=Number(e.timestamp);
    return n+Math.max(0,Math.min(b,end)-Math.max(a,start));
   },0)+payload.sessions.filter(x=>x.userId===id&&x.voiceJoinedAt).reduce((n,x)=>n+Math.max(0,Math.min(now,end)-Math.max(Number(x.voiceJoinedAt),start)),0);
   const active=payload.sessions.some(x=>x.userId===id);
-  if(duration||messages||times||warningsReceived||voice||relevant.length)rows.push({id,duration,messages,times,warningsReceived,voice,active,shifts:relevant});
+  if(duration||messages||times||warningsReceived||warningsIssued||voice||relevant.length)rows.push({id,duration,messages,times,warningsReceived,warningsIssued,voice,active,shifts:relevant});
  }
  return {rows,start,end,now};
 }
