@@ -69,7 +69,7 @@ function eventCount(type,userId,start,end){return payload.events.filter(e=>e.typ
 function aggregate(day,filter){
  const [start,end]=dateBounds(day),now=Date.now();
  const shifts=[...payload.completed,...payload.sessions.map(x=>({...x,active:true}))];
- const ids=new Set([...shifts.map(x=>x.userId),...payload.events.map(x=>x.userId)]);
+ const ids=new Set([...(payload.admins||[]).map(x=>x.id),...shifts.map(x=>x.userId),...payload.events.map(x=>x.userId)]);
  if(filter!=='all'){ids.clear();ids.add(filter);}
  const rows=[];
  for(const id of ids){
@@ -85,7 +85,7 @@ function aggregate(day,filter){
    return n+Math.max(0,Math.min(b,end)-Math.max(a,start));
   },0)+payload.sessions.filter(x=>x.userId===id&&x.voiceJoinedAt).reduce((n,x)=>n+Math.max(0,Math.min(now,end)-Math.max(Number(x.voiceJoinedAt),start)),0);
   const active=payload.sessions.some(x=>x.userId===id);
-  if(duration||messages||times||warningsReceived||warningsIssued||voice||relevant.length)rows.push({id,duration,messages,times,warningsReceived,warningsIssued,voice,active,shifts:relevant});
+  rows.push({id,duration,messages,times,warningsReceived,warningsIssued,voice,active,shifts:relevant});
  }
  return {rows,start,end,now};
 }
@@ -113,7 +113,7 @@ async function load(){
   const r=await fetch(API+'/api/attendance-stats',{headers:{Authorization:'Bearer '+accessToken}});
   const j=await r.json();if(!r.ok)throw new Error(j.error||'تعذر تحميل البيانات');
   payload=j;
-  const ids=[...new Set([...j.sessions,...j.completed,...j.events].map(x=>x.userId).filter(Boolean))];
+  const ids=[...new Set([...(j.admins||[]).map(x=>x.id),...j.sessions,...j.completed,...j.events].map(x=>typeof x==='string'?x:x.userId).filter(Boolean))];
   const old=$('memberFilter').value;
   $('memberFilter').innerHTML='<option value="all">كل الإداريين</option>'+ids.map(id=>'<option value="'+id+'">'+escapeHtml(memberName(id))+'</option>').join('');
   $('memberFilter').value=ids.includes(old)?old:'all';
