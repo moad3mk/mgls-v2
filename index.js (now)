@@ -431,7 +431,7 @@ async function attendanceLogout(i){
       `التحذيرات التي تلقيتها: **${completed.warningCount||0}**\n`+
       `استخدام أمر تايم: **${completed.timeCount||0}**\n`+
       `استخدام أمر ت: **${completed.warningCommandCount||0}**`,
-    ephemeral:true
+    ephemeral:false
   });
 }
 
