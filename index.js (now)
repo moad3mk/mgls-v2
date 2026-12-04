@@ -222,7 +222,7 @@ function getSessionWarnings(session){
 function attendanceEmbed(){
   const sessions=Object.entries(db.attendance.sessions||{});
   return new EmbedBuilder().setColor(0x5865f2).setTitle("📋 لوحة الحضور والانصراف")
-    .setDescription(sessions.length?sessions.map(([id,x])=>`🟢 <@${id}> — بدأ <t:${Math.floor(x.startedAt/1000)}:t>`).join("\\n"):"لا يوجد إداري مسجل الدخول حالياً.")
+    .setDescription(sessions.length?sessions.map(([id,x])=>`🟢 <@${id}> — بدأ <t:${Math.floor(x.startedAt/1000)}:t>`).join("\n"):"لا يوجد إداري مسجل الدخول حالياً.")
     .setFooter({text:"تسجيل دخول وخروج فقط • الإحصائيات في الموقع"}).setTimestamp();
 }
 function attendanceButtons(){
@@ -356,7 +356,7 @@ async function attendanceLogout(i){
   if(session.voiceJoinedAt){
     const elapsed=now-session.voiceJoinedAt;
     session.voiceMs=(session.voiceMs||0)+elapsed;
-    db.attendance.events.push({type:"voice",userId,startAt:session.voiceJoinedAt,timestamp:now,durationMs:elapsed});
+    db.attendance.events.push({type:"voice",userId:i.user.id,startAt:session.voiceJoinedAt,timestamp:now,durationMs:elapsed});
     session.voiceJoinedAt=null;
   }
 
