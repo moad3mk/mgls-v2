@@ -95,8 +95,10 @@ async function showDashboard(){
  $('accountInfo').innerHTML='Discord ID: '+(user.user_metadata?.provider_id||user.identities?.[0]?.identity_data?.sub||'غير متاح')+'<br><br><b>Supabase UUID:</b><br><code style="direction:ltr;display:block;word-break:break-all;color:#cfc2ff">'+user.id+'</code>';
  const {data:admin,error:ae}=await sb.from('dashboard_admins').select('user_id').eq('user_id',user.id).maybeSingle();
  if(ae||!admin){
-  $('accountInfo').innerHTML+='<br><br><b style="color:#ffb86b">الحساب غير مضاف كمدير.</b><br>لازم نضيف UUID أعلاه لجدول dashboard_admins في Supabase. إلى أن نضيفه، الرومات لن تُحمّل.';
-  setStatus('بانتظار صلاحية المدير');
+  $('dashboard').classList.add('hidden');$('login').classList.remove('hidden');
+  $('loginMsg').textContent='هذا الحساب غير مخوّل لإدارة الرتب والرومات. إذا عندك صلاحية إحصائيات فقط، افتح صفحة الإحصائيات.';
+  $('loginBtn').textContent='تسجيل الخروج';$('loginBtn').onclick=logout;
+  setStatus('غير مخوّل لإدارة اللوحة');
   ['ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','genderPanel'].forEach(id=>{const el=$(id);if(el)el.innerHTML='<option value="">أضف حسابك كمدير أولاً</option>';});
   $('channelsMsg').textContent='الرومات لا تُحمّل لأن حساب Discord الحالي غير مضاف لقائمة المدراء.';
   return;
