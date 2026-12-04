@@ -67,6 +67,8 @@
    <div class="field"><label>الحضور</label><select id="attendanceChannel"><option value="">بانتظار صلاحية المدير...</option></select></div>
    <div class="field"><label>الاقتراحات</label><select id="suggestions"><option value="">بانتظار صلاحية المدير...</option></select></div>
    <div class="field"><label>لوحة الرتب (Girl / MAN)</label><select id="genderPanel"><option value="">بانتظار صلاحية المدير...</option></select></div>
+   <div class="field"><label>🧵 روم السماح بإنشاء الثريدات</label><select id="threadChannel"><option value="">اختار الروم</option></select></div>
+   <div class="field"><label>🛡️ الرتبة المسموح لها بإنشاء الثريدات</label><select id="threadCreateRole"><option value="">اختار الرتبة</option></select></div>
   </div>  </div><div class="savebar"><span class="msg" id="channelsMsg">القائمة تُحمّل من سيرفر Discord؛ اختار الروم ثم احفظ.</span><button class="btn primary" data-save>حفظ القنوات</button></div></div>
  </section>
  <footer class="sub" style="text-align:center;margin-top:28px">مجلس الشيوخ v2 • لوحة تحكم خاصة</footer>
@@ -78,12 +80,12 @@ const SUPABASE_ANON_KEY='sb_publishable_jGHdf9GAnpSpeXiVpvVYEQ_AeJlGVRg';
 const BOT_API_URL='https://15bcp2lgtq.apps.bot-hosting.cloud'; // يُستبدل برابط استضافة البوت بعد تفعيله
 const sb=(SUPABASE_URL.startsWith('https://')&&!SUPABASE_URL.includes('YOUR_'))?createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
 const $=id=>document.getElementById(id);
-const fields=['normalTicketClaimRoles','adminTicketClaimRoles','applicationDecisionRoles','acceptedRole','tiktokDecisionRoles','tiktokAcceptedRole','warningCommandRoles','dismissalCommandRoles','blacklistCommandRoles','dismissalKeepRoles','ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','genderPanel'];
-const defaults={normalTicketClaimRoles:['1573739553859313754'],adminTicketClaimRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],warningCommandRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],dismissalCommandRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],blacklistCommandRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],warningDecisionRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],managers:['1573647208329248891','1525782623941558373'],staff:['1572711098074013887'],attendanceRoles:['1572711098074013887','1573739553859313754','1573647208329248891','1525782623941558373','1572711139312140420','1572711079555891250','1576349155868020867'],warningRoles:['1576199874217771158','1576199926310768650','1576199964630061228'],dismissalKeepRoles:['1574842647741341924','1573071505523482685','1574842690523111434'],blacklistRole:'1577357249129619566',ticket:'1572379773789802516',apps:'1572379768522014770',applicationsInbox:'1572379769780314123',adminTicket:'1576015693927686185',attendanceChannel:'1578294201819594904',suggestions:'1576617844337279036',tiktokInbox:'1576625003527413881',genderPanel:'1576282837458358332',tiktokPanel:'1576624836170481724',warningAnnouncement:'1572379819792933025',joinLeaveLog:'1573315813383864371',applicationDecisionRoles:[],acceptedRole:'1573739553859313754',tiktokDecisionRoles:['1525782623941558373','1572711079555891250','1572711139312140420'],tiktokAcceptedRole:'1576603722610507776',threadWriteRoles:['1572711139312140420','1572711079555891250','1525782623941558373','1576349155868020867'],staffTicketRoles:[]};
+const fields=['normalTicketClaimRoles','adminTicketClaimRoles','applicationDecisionRoles','acceptedRole','tiktokDecisionRoles','tiktokAcceptedRole','warningCommandRoles','dismissalCommandRoles','blacklistCommandRoles','dismissalKeepRoles','ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','genderPanel','threadChannel','threadCreateRole'];
+const defaults={threadChannel:'',threadCreateRole:'',normalTicketClaimRoles:['1573739553859313754'],adminTicketClaimRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],warningCommandRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],dismissalCommandRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],blacklistCommandRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],warningDecisionRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],managers:['1573647208329248891','1525782623941558373'],staff:['1572711098074013887'],attendanceRoles:['1572711098074013887','1573739553859313754','1573647208329248891','1525782623941558373','1572711139312140420','1572711079555891250','1576349155868020867'],warningRoles:['1576199874217771158','1576199926310768650','1576199964630061228'],dismissalKeepRoles:['1574842647741341924','1573071505523482685','1574842690523111434'],blacklistRole:'1577357249129619566',ticket:'1572379773789802516',apps:'1572379768522014770',applicationsInbox:'1572379769780314123',adminTicket:'1576015693927686185',attendanceChannel:'1578294201819594904',suggestions:'1576617844337279036',tiktokInbox:'1576625003527413881',genderPanel:'1576282837458358332',tiktokPanel:'1576624836170481724',warningAnnouncement:'1572379819792933025',joinLeaveLog:'1573315813383864371',applicationDecisionRoles:[],acceptedRole:'1573739553859313754',tiktokDecisionRoles:['1525782623941558373','1572711079555891250','1572711139312140420'],tiktokAcceptedRole:'1576603722610507776',threadWriteRoles:['1572711139312140420','1572711079555891250','1525782623941558373','1576349155868020867'],staffTicketRoles:[]};
 let config={...defaults},user=null;
 function parseValue(v){return v.includes('\n')?v.split(/\s+/).filter(Boolean):v.trim();}
 function putValue(k,v){const el=$(k);if(!el)return;el.value=Array.isArray(v)?v.join('\n'):(v??'');}
-function readValue(k){const el=$(k);if(!el)return null;const v=el.value.trim();if(['ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','tiktokInbox','genderPanel','tiktokPanel','warningAnnouncement','joinLeaveLog','blacklistRole'].includes(k))return v;return v.split(/\s+/).filter(Boolean);}
+function readValue(k){const el=$(k);if(!el)return null;const v=el.value.trim();if(['ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','tiktokInbox','genderPanel','tiktokPanel','warningAnnouncement','joinLeaveLog','blacklistRole','threadChannel','threadCreateRole'].includes(k))return v;return v.split(/\s+/).filter(Boolean);}
 function loadForm(){fields.forEach(k=>putValue(k,config[k]??defaults[k]??''));}
 function setStatus(text){$('configState').textContent=text;}
 async function checkAccess(){if(!sb){$('loginMsg').textContent='لازم تضيف بيانات Supabase في ملف الموقع أولاً.';return;}const {data:{session}}=await sb.auth.getSession();if(!session)return;user=session.user;await showDashboard();}
@@ -108,7 +110,7 @@ async function showDashboard(){
  await loadChannelOptions();
 }
 async function loadChannelOptions(){
- const ids=['ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','tiktokInbox','genderPanel','tiktokPanel','warningAnnouncement','joinLeaveLog'];
+ const ids=['ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','tiktokInbox','genderPanel','tiktokPanel','warningAnnouncement','joinLeaveLog','threadChannel'];
  if(!BOT_API_URL||BOT_API_URL.includes('YOUR-BOT-HOST-DOMAIN')){
   ids.forEach(id=>{const el=$(id);if(el)el.innerHTML='<option value="">اربط رابط API الخاص بالبوت أولاً</option>';});
   $('channelsMsg').textContent='يلزم رابط الاستضافة الذي يعمل عليه البوت حتى تجلب اللوحة رومات Discord.';return;
@@ -134,8 +136,22 @@ async function loadChannelOptions(){
    }
    el.value=selected;
   }
-  $('channelsMsg').textContent='تم تحميل رومات السيرفر. اختار الروم ثم اضغط حفظ القنوات.';
- }catch(error){const ids=['ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','genderPanel'];ids.forEach(id=>{const el=$(id);if(el)el.innerHTML='<option value="">'+error.message+'</option>';});$('channelsMsg').textContent='تعذر تحميل الرومات: '+error.message;console.error('Channel loading error:',error);}
+  const roleEl=$('threadCreateRole');
+  if(roleEl){
+   const selectedRole=String(config.threadCreateRole||'');roleEl.replaceChildren();
+   const emptyRole=document.createElement('option');emptyRole.value='';emptyRole.textContent='— اختار رتبة —';roleEl.appendChild(emptyRole);
+   for(const guild of(body.guilds||[])){
+    const group=document.createElement('optgroup');group.label=guild.name;
+    for(const role of(guild.roles||[])){
+     const opt=document.createElement('option');opt.value=role.id;opt.textContent='@ '+role.name;group.appendChild(opt);
+    }
+    roleEl.appendChild(group);
+   }
+   if(selectedRole&&!roleEl.querySelector('option[value="'+CSS.escape(selectedRole)+'"]')){const old=document.createElement('option');old.value=selectedRole;old.textContent='الرتبة المحفوظة سابقاً ('+selectedRole+')';roleEl.appendChild(old);}
+   roleEl.value=selectedRole;
+  }
+  $('channelsMsg').textContent='تم تحميل الرومات والرتب. اختار الروم والرتبة ثم اضغط حفظ القنوات.';
+ }catch(error){const ids=['ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','genderPanel','threadChannel'];ids.forEach(id=>{const el=$(id);if(el)el.innerHTML='<option value="">'+error.message+'</option>';});const roleEl=$('threadCreateRole');if(roleEl)roleEl.innerHTML='<option value="">'+error.message+'</option>';$('channelsMsg').textContent='تعذر تحميل الرومات: '+error.message;console.error('Channel loading error:',error);}
 }
 async function login(){if(!sb){$('loginMsg').textContent='بيانات Supabase غير مضافة بعد.';return;}const {error}=await sb.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.origin+location.pathname,scopes:'identify'}});if(error)$('loginMsg').textContent=error.message;}
 async function logout(){if(sb)await sb.auth.signOut();location.reload();}
