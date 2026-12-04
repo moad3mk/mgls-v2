@@ -20,3 +20,12 @@
 
 ## ملاحظة الربط
 الواجهة جاهزة لحفظ الإعدادات في `bot_settings`. يلزم إضافة قارئ Supabase إلى كود البوت واستخدام متغيري البيئة `SUPABASE_URL` و`SUPABASE_SERVICE_ROLE_KEY` حتى يطبّق البوت الإعدادات المحفوظة. لا تعتبر الإعدادات مطبّقة على البوت قبل إضافة هذا الربط.
+
+
+## ربط اختيار القنوات ومزامنة البوت
+- في استضافة البوت أضف متغيرات البيئة: `SUPABASE_URL`, `SUPABASE_ANON_KEY` (أو `SUPABASE_PUBLISHABLE_KEY`), و`SUPABASE_SERVICE_ROLE_KEY`. لا تضع المفتاح السري في GitHub أو الموقع.
+- شغّل البوت على استضافة توفر منفذ HTTP عام، مع تمرير متغير `PORT` إن كانت الاستضافة تتطلبه.
+- واجهة API: `GET /api/channels` وتتطلب `Authorization: Bearer <Supabase access_token>` لحساب موجود في `dashboard_admins`.
+- البوت يقرأ `bot_settings` عند التشغيل ثم يزامنها كل 15 ثانية.
+- في `index.html` حدّث `BOT_API_URL` إلى رابط HTTP/HTTPS العام لخدمة البوت.
+- يجب أن تسمح الاستضافة بوصول HTTP إلى المنفذ؛ مجرد تشغيل بوت Discord لا ينشئ رابط API عاماً تلقائياً.
