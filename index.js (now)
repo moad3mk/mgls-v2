@@ -1,0 +1,2133 @@
+
+require("dotenv").config();
+const fs = require("node:fs");
+const {
+  Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder,
+  ChannelType, PermissionFlagsBits, EmbedBuilder, ActionRowBuilder,
+  ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle
+} = require("discord.js");
+
+const { DISCORD_TOKEN: TOKEN, CLIENT_ID } = process.env;
+if (!TOKEN || !CLIENT_ID) throw new Error("Set DISCORD_TOKEN and CLIENT_ID in environment variables");
+
+const C = {
+  ticket:"1572379773789802516", apps:"1572379768522014770",
+  applicationsInbox:"1572379769780314123", adminTicket:"1576015693927686185",
+  staff:"1572711098074013887", accepted:"1573739553859313754",
+  normalTicketClaimRoles:["1573739553859313754"],
+  managers:["1573647208329248891","1525782623941558373"],
+  adminTicketClaimRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
+  warningCommandRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
+  warningDecisionRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
+  warningRoles:["1576199874217771158","1576199926310768650","1576199964630061228"],
+  warningAnnouncement:"1572379819792933025",
+  keepAfterDismissal:"1573071505523482685",
+  dismissalKeepRoles:["1574842647741341924","1573071505523482685","1574842690523111434"],
+  blacklistRole:"1577357249129619566", joinLeaveLog:"1573315813383864371",
+  genderPanel:"1576282837458358332", girlRole:"1574842690523111434",
+  manRole:"1574842647741341924", suggestions:"1576617844337279036",
+  tiktokPanel:"1576624836170481724", tiktokInbox:"1576625003527413881",
+  tiktokDecisionRoles:["1525782623941558373","1572711079555891250","1572711139312140420"],
+
+  threadWriteRoles:[
+    "1572711139312140420",
+    "1572711079555891250",
+    "1525782623941558373",
+    "1576349155868020867"
+  ],
+
+  tiktokAcceptedRole:"1576603722610507776",
+
+  // روم لوحة الحضور
+  attendanceChannel:"1578294201819594904",
+
+  // الرتب التي تعتبر إدارية ويحق لها تسجيل الحضور
+  attendanceRoles:[
+    "1572711098074013887",
+    "1573739553859313754",
+    "1573647208329248891",
+    "1525782623941558373",
+    "1572711139312140420",
+    "1572711079555891250",
+    "1576349155868020867"
+  ]
+};
+
+const FILE="./data.json";
+let db={applicationsOpen:true,tickets:{},votes:{},entries:{}};
+try { db={...db,...JSON.parse(fs.readFileSync(FILE,"utf8"))}; } catch {}
+
+for (const key of [
+  "tickets","votes","entries","contests","globalVotes","adminWarnings",
+  "warningDecisions","suggestions","suggestionCooldowns",
+  "tiktokApplications","inviteTracking"
+]) db[key] ||= {};
+
+db.suggestionPanelMessageId ||= null;
+db.tiktokPanelMessageId ||= null;
+
+// بيانات الحضور
+db.attendance ||= {};
+db.attendance.sessions ||= {};
+db.attendance.completed ||= [];
+db.attendancePanelMessageId ||= null;
+
+function save(){
+  fs.writeFileSync(FILE,JSON.stringify(db,null,2));
+}
+
+const client=new Client({intents:[
+  GatewayIntentBits.Guilds,
+  GatewayIntentBits.GuildMembers,
+  GatewayIntentBits.GuildMessages,
+  GatewayIntentBits.MessageContent,
+  GatewayIntentBits.GuildInvites,
+  GatewayIntentBits.GuildVoiceStates
+]});
+
+const inviteUses=new Map();
+const pendingAppAnswers=new Map();
+
+async function cacheGuildInvites(guild){
+  try{
+    const invites=await guild.invites.fetch();
+    inviteUses.set(guild.id,new Map(invites.map(inv=>[inv.code,inv.uses??0])));
+    return invites;
+  }catch(err){
+    console.error("Invite cache error:",err.message);
+    return null;
+  }
+}
+
+client.on("inviteCreate",invite=>{
+  const m=inviteUses.get(invite.guild.id)||new Map();
+  m.set(invite.code,invite.uses??0);
+  inviteUses.set(invite.guild.id,m);
+});
+
+client.on("inviteDelete",invite=>inviteUses.get(invite.guild.id)?.delete(invite.code));
+
+const cmd=[
+  new SlashCommandBuilder().setName("setup-panels").setDescription("إرسال لوحات التكت والتقديم"),
+  new SlashCommandBuilder().setName("applications").setDescription("التحكم في فتح وإيقاف تقديم الإدارة"),
+
+  new SlashCommandBuilder()
+    .setName("ثريد")
+    .setDescription("إنشاء ثريد باسم عضو")
+    .addUserOption(o=>o
+      .setName("member")
+      .setDescription("العضو المراد إنشاء الثريد باسمه")
+      .setRequired(true)
+    ),
+
+  new SlashCommandBuilder().setName("فصل").setDescription("فصل عضو وسحب جميع رتبته ما عدا الرتب المستثناة").addUserOption(o=>o.setName("member").setDescription("العضو المراد فصله").setRequired(true)),
+  new SlashCommandBuilder().setName("بلاك-ليست").setDescription("إضافة عضو إلى القائمة السوداء").addUserOption(o=>o.setName("member").setDescription("العضو المراد إضافته").setRequired(true)),
+  new SlashCommandBuilder().setName("تح").setDescription("تحذير اداري").addSubcommand(sc=>sc.setName("اداري").setDescription("إعطاء تحذير اداري").addUserOption(o=>o.setName("member").setDescription("الإداري المراد تحذيره").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("سبب التحذير").setRequired(true).setMaxLength(900))),
+  new SlashCommandBuilder().setName("عرض").setDescription("عرض تحذيرات اداري").addSubcommand(sc=>sc.setName("اداري").setDescription("عرض سجل تحذيرات اداري").addUserOption(o=>o.setName("member").setDescription("الإداري المراد عرض تحذيراته").setRequired(true))),
+  new SlashCommandBuilder().setName("مسح").setDescription("مسح تحذيرات اداري").addSubcommandGroup(g=>g.setName("تح").setDescription("إدارة تحذيرات الإداري").addSubcommand(sc=>sc.setName("اداري").setDescription("مسح جميع تحذيرات الإداري وإزالة رتبة التحذير").addUserOption(o=>o.setName("member").setDescription("الإداري المراد مسح تحذيراته").setRequired(true))))
+].map(x=>x.toJSON());
+
+const manager=m=>Boolean(m?.permissions?.has(PermissionFlagsBits.Administrator))||C.managers.some(id=>m?.roles?.cache?.has(id));
+const staff=m=>Boolean(m?.permissions?.has(PermissionFlagsBits.Administrator))||Boolean(m?.roles?.cache?.has(C.staff));
+const hasAnyRole=(member,ids)=>ids.some(id=>member?.roles?.cache?.has(id));
+const canWarn=m=>hasAnyRole(m,C.warningCommandRoles);
+const canDecideWarning=m=>hasAnyRole(m,C.warningDecisionRoles);
+
+// صلاحية تسجيل الحضور
+const canAttendance=m=>
+  Boolean(m?.permissions?.has(PermissionFlagsBits.Administrator)) ||
+  hasAnyRole(m,C.attendanceRoles);
+
+const btn=(id,label,style,emoji)=>{
+  const b=new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
+  if(emoji)b.setEmoji(emoji);
+  return b;
+};
+
+const row=(...buttons)=>new ActionRowBuilder().addComponents(...buttons);
+
+function modal(id,title,fields){
+  const m=new ModalBuilder().setCustomId(id).setTitle(title);
+  for(const [key,label,style] of fields){
+    m.addComponents(row(
+      new TextInputBuilder()
+        .setCustomId(key)
+        .setLabel(label)
+        .setStyle(style)
+        .setRequired(true)
+        .setMaxLength(style===TextInputStyle.Paragraph?900:100)
+    ));
+  }
+  return m;
+}
+
+async function panel(guild,cid,fallback,title,desc,buttons){
+  let ch=await guild.channels.fetch(cid).catch(()=>null);
+  if(!ch||ch.guildId!==guild.id||!ch.isTextBased()){
+    ch=await guild.channels.fetch(fallback).catch(()=>null);
+  }
+  if(!ch?.isTextBased()||ch.guildId!==guild.id){
+    throw new Error("لم أجد روم صالحاً لإرسال اللوحة داخل هذا السيرفر.");
+  }
+  await ch.send({
+    embeds:[new EmbedBuilder().setColor(0x7c3aed).setTitle(title).setDescription(desc)],
+    components:buttons
+  });
+}
+
+// ======================================================
+// نظام الحضور
+// ======================================================
+
+function formatDuration(ms){
+  ms=Math.max(0,Number(ms)||0);
+  const totalSeconds=Math.floor(ms/1000);
+  const days=Math.floor(totalSeconds/86400);
+  const hours=Math.floor((totalSeconds%86400)/3600);
+  const minutes=Math.floor((totalSeconds%3600)/60);
+  const seconds=totalSeconds%60;
+
+  if(days)return `${days} يوم، ${hours} ساعة، ${minutes} دقيقة`;
+  if(hours)return `${hours} ساعة، ${minutes} دقيقة`;
+  if(minutes)return `${minutes} دقيقة`;
+  return `${seconds} ثانية`;
+}
+
+function getSessionVoiceMs(session){
+  let total=Number(session.voiceMs)||0;
+  if(session.voiceJoinedAt){
+    total+=Date.now()-session.voiceJoinedAt;
+  }
+  return total;
+}
+
+function getSessionWarnings(session){
+  return Number(session.warningCount)||0;
+}
+
+function getSessionDescription(session,userId){
+  const start=Math.floor(session.startedAt/1000);
+  const duration=Date.now()-session.startedAt;
+  const voice=getSessionVoiceMs(session);
+
+  const timeCommands=session.timeCommands||[];
+  const warningCommands=session.warningCommands||[];
+
+  const recentTime=timeCommands.slice(-2).reverse().map(x=>
+    `• <t:${Math.floor(x.timestamp/1000)}:t> — ${x.targetId?`العضو: <@${x.targetId}>`:"بدون عضو مستهدف"}`
+  );
+
+  const recentWarnings=warningCommands.slice(-2).reverse().map(x=>
+    `• <t:${Math.floor(x.timestamp/1000)}:t> — ${x.targetId?`العضو: <@${x.targetId}>`:"بدون عضو مستهدف"}`
+  );
+
+  return [
+    `**الإداري:** <@${userId}>`,
+    `**بداية الدوام:** <t:${start}:F>`,
+    `**مدة الدوام:** ${formatDuration(duration)}`,
+    `**عدد الرسائل:** ${session.messageCount||0}`,
+    `**النشاط الصوتي:** ${formatDuration(voice)}`,
+    `**التحذيرات التي تلقاها:** ${getSessionWarnings(session)}`,
+    "",
+    `**أمر تايم:** ${session.timeCount||0} مرة`,
+    ...(recentTime.length?recentTime:["• لا يوجد استخدام مسجل خلال الدوام"]),
+    "",
+    `**أمر ت:** ${session.warningCommandCount||0} مرة`,
+    ...(recentWarnings.length?recentWarnings:["• لا يوجد استخدام مسجل خلال الدوام"])
+  ].join("\n");
+}
+
+function attendanceEmbed(){
+  const sessions=Object.entries(db.attendance.sessions||{});
+  const embed=new EmbedBuilder()
+    .setColor(0x5865f2)
+    .setTitle("📋 لوحة الحضور والانصراف")
+    .setDescription(
+      "سجّل دخولك عند بداية دوامك، وسجّل خروجك عند الانتهاء.\n"+
+      "يتم تحديث الإحصائيات تلقائياً كل دقيقة."
+    )
+    .setTimestamp();
+
+  if(!sessions.length){
+    embed.addFields({
+      name:"🟢 الإداريون المسجلون حالياً",
+      value:"لا يوجد إداري مسجل الدخول حالياً."
+    });
+  }else{
+    let description="";
+    for(const [userId,session] of sessions){
+      const part=getSessionDescription(session,userId);
+      if((description+"\n\n"+part).length>3900)break;
+      description+=(description?"\n\n":"")+part;
+    }
+
+    embed.addFields({
+      name:`🟢 الإداريون المسجلون حالياً (${sessions.length})`,
+      value:description||"لا توجد بيانات للعرض."
+    });
+  }
+
+  embed.setFooter({text:"مجلس الشيوخ • نظام الحضور"});
+  return embed;
+}
+
+function attendanceButtons(){
+  return [
+    row(
+      btn("attendance_login","تسجيل دخول",ButtonStyle.Success,"🟢"),
+      btn("attendance_logout","تسجيل خروج",ButtonStyle.Danger,"🔴")
+    )
+  ];
+}
+
+async function updateAttendancePanel(){
+  const ch=await client.channels.fetch(C.attendanceChannel).catch(()=>null);
+
+  if(!ch?.isTextBased()){
+    console.error("Attendance channel not found:",C.attendanceChannel);
+    return;
+  }
+
+  const payload={
+    embeds:[attendanceEmbed()],
+    components:attendanceButtons()
+  };
+
+  let msg=null;
+
+  if(db.attendancePanelMessageId){
+    msg=await ch.messages.fetch(db.attendancePanelMessageId).catch(()=>null);
+  }
+
+  if(msg){
+    await msg.edit(payload).catch(async err=>{
+      console.error("Attendance panel edit error:",err);
+      const newMsg=await ch.send(payload);
+      db.attendancePanelMessageId=newMsg.id;
+      save();
+    });
+  }else{
+    const newMsg=await ch.send(payload);
+    db.attendancePanelMessageId=newMsg.id;
+    save();
+  }
+}
+
+async function ensureAttendancePanel(){
+  try{
+    const ch=await client.channels.fetch(C.attendanceChannel).catch(()=>null);
+
+    if(!ch?.isTextBased()){
+      console.error("Attendance channel is invalid:",C.attendanceChannel);
+      return;
+    }
+
+    if(db.attendancePanelMessageId){
+      const old=await ch.messages.fetch(db.attendancePanelMessageId).catch(()=>null);
+      if(old){
+        await updateAttendancePanel();
+        return;
+      }
+    }
+
+    const msg=await ch.send({
+      embeds:[attendanceEmbed()],
+      components:attendanceButtons()
+    });
+
+    db.attendancePanelMessageId=msg.id;
+    save();
+  }catch(err){
+    console.error("Attendance panel startup error:",err);
+  }
+}
+
+async function attendanceLogin(i){
+  if(!canAttendance(i.member)){
+    return i.reply({
+      content:"تسجيل الحضور مخصص للإداريين فقط.",
+      ephemeral:true
+    });
+  }
+
+  if(db.attendance.sessions[i.user.id]){
+    return i.reply({
+      content:"أنت مسجل دخول بالفعل. سجّل خروجك أولاً قبل تسجيل دخول جديد.",
+      ephemeral:true
+    });
+  }
+
+  const now=Date.now();
+
+  let voiceJoinedAt=null;
+  const voiceChannel=i.member.voice?.channel;
+  if(voiceChannel)voiceJoinedAt=now;
+
+  db.attendance.sessions[i.user.id]={
+    userId:i.user.id,
+    guildId:i.guildId,
+    startedAt:now,
+    messageCount:0,
+    voiceMs:0,
+    voiceJoinedAt,
+    warningCount:0,
+    timeCount:0,
+    warningCommandCount:0,
+    timeCommands:[],
+    warningCommands:[]
+  };
+
+  save();
+  await updateAttendancePanel();
+
+  return i.reply({
+    content:"🟢 تم تسجيل دخولك بنجاح. بدأ احتساب مدة دوامك ونشاطك من هذه اللحظة.",
+    ephemeral:true
+  });
+}
+
+async function attendanceLogout(i){
+  const session=db.attendance.sessions[i.user.id];
+
+  if(!session){
+    return i.reply({
+      content:"أنت غير مسجل دخول حالياً.",
+      ephemeral:true
+    });
+  }
+
+  const now=Date.now();
+
+  if(session.voiceJoinedAt){
+    session.voiceMs=(session.voiceMs||0)+(now-session.voiceJoinedAt);
+    session.voiceJoinedAt=null;
+  }
+
+  const completed={
+    ...session,
+    endedAt:now,
+    durationMs:now-session.startedAt,
+    finalVoiceMs:session.voiceMs||0
+  };
+
+  db.attendance.completed.push(completed);
+
+  // الاحتفاظ بآخر 500 دوام حتى لا يكبر ملف البيانات بلا حدود
+  if(db.attendance.completed.length>500){
+    db.attendance.completed=db.attendance.completed.slice(-500);
+  }
+
+  delete db.attendance.sessions[i.user.id];
+  save();
+
+  await updateAttendancePanel();
+
+  return i.reply({
+    content:
+      "🔴 تم تسجيل خروجك بنجاح.\n"+
+      `مدة دوامك: **${formatDuration(completed.durationMs)}**\n`+
+      `عدد رسائلك: **${completed.messageCount||0}**\n`+
+      `نشاطك الصوتي: **${formatDuration(completed.finalVoiceMs)}**\n`+
+      `التحذيرات التي تلقيتها: **${completed.warningCount||0}**\n`+
+      `استخدام أمر تايم: **${completed.timeCount||0}**\n`+
+      `استخدام أمر ت: **${completed.warningCommandCount||0}**`,
+    ephemeral:true
+  });
+}
+
+// تسجيل رسائل الإداري وأوامر البوت الآخر
+function recordAttendanceMessage(message){
+  const session=db.attendance.sessions[message.author.id];
+  if(!session)return;
+
+  session.messageCount=(session.messageCount||0)+1;
+
+  const content=message.content.trim();
+  const timestamp=Date.now();
+  const targetId=message.mentions.users.first()?.id||null;
+
+  // أمر تايم
+  if(/^تايم(?:\s|$)/u.test(content)){
+    session.timeCount=(session.timeCount||0)+1;
+    session.timeCommands||=[];
+    session.timeCommands.push({
+      content:content.slice(0,1000),
+      targetId,
+      timestamp,
+      channelId:message.channelId,
+      messageId:message.id
+    });
+  }
+
+  // أمر ت - نتحقق من وجود مسافة أو نهاية الرسالة بعد الحرف
+  if(/^ت(?:\s|$)/u.test(content)){
+    session.warningCommandCount=(session.warningCommandCount||0)+1;
+    session.warningCommands||=[];
+    session.warningCommands.push({
+      content:content.slice(0,1000),
+      targetId,
+      timestamp,
+      channelId:message.channelId,
+      messageId:message.id
+    });
+  }
+
+  save();
+}
+
+// احتساب النشاط الصوتي أثناء تسجيل الدخول
+client.on("voiceStateUpdate",(oldState,newState)=>{
+  const userId=newState.id||oldState.id;
+  const session=db.attendance.sessions[userId];
+  if(!session)return;
+
+  const oldChannel=oldState.channelId;
+  const newChannel=newState.channelId;
+
+  if(oldChannel===newChannel)return;
+
+  const now=Date.now();
+
+  if(session.voiceJoinedAt){
+    session.voiceMs=(session.voiceMs||0)+(now-session.voiceJoinedAt);
+    session.voiceJoinedAt=null;
+  }
+
+  if(newChannel){
+    session.voiceJoinedAt=now;
+  }
+
+  save();
+});
+
+// إنشاء ثريد باسم العضو
+async function createMemberThread(channel,member){
+  if(!channel || !channel.isTextBased() || !channel.threads){
+    throw new Error("هذا الروم لا يدعم إنشاء الثريدات.");
+  }
+
+  const thread=await channel.threads.create({
+    name:member.displayName.slice(0,100),
+    autoArchiveDuration:10080,
+    type:ChannelType.PublicThread,
+    reason:"إنشاء ثريد باسم العضو"
+  });
+
+  await thread.send({
+    embeds:[
+      new EmbedBuilder()
+        .setColor(0x7c3aed)
+        .setTitle("🧵 ثريد العضو")
+        .setDescription(
+          `**العضو:** <@${member.id}>\n`+
+          `**الاسم:** ${member.displayName}\n`+
+          `**ID:** \`${member.id}\`\n\n`+
+          `هذا الثريد مخصص للبحث عن العضو ومتابعته.`
+        )
+        .setThumbnail(member.user.displayAvatarURL())
+        .setTimestamp()
+    ],
+    allowedMentions:{users:[member.id]}
+  });
+
+  await thread.setLocked(true);
+  return thread;
+}
+
+async function sendSuggestionPanel(channel){
+  const msg=await channel.send({
+    embeds:[
+      new EmbedBuilder()
+        .setColor(0x5865f2)
+        .setTitle("💡 صندوق الاقتراحات")
+        .setDescription(
+          "عندك فكرة أو اقتراح لتطوير السيرفر؟\n"+
+          "اضغط على الزر بالأسفل واكتب اقتراحك.\n\n"+
+          "• مسموح باقتراح واحد كل 24 ساعة لكل عضو.\n"+
+          "• بعد إرسال اقتراحك تقدر تصوّت على اقتراحات الآخرين."
+        )
+    ],
+    components:[row(btn("suggestion_open","إرسال اقتراح",ButtonStyle.Success,"💡"))]
+  });
+
+  db.suggestionPanelMessageId=msg.id;
+  save();
+  return msg;
+}
+
+async function ensureSuggestionPanel(){
+  const ch=await client.channels.fetch(C.suggestions).catch(()=>null);
+  if(!ch?.isTextBased()){
+    console.error("Suggestion channel not found:",C.suggestions);
+    return;
+  }
+
+  if(db.suggestionPanelMessageId&&await ch.messages.fetch(db.suggestionPanelMessageId).catch(()=>null))return;
+  await sendSuggestionPanel(ch);
+}
+
+async function sendTiktokPanel(channel){
+  const msg=await channel.send({
+    embeds:[
+      new EmbedBuilder()
+        .setColor(0x9146ff)
+        .setTitle("📱 تقديم مسك حساب تيك توك")
+        .setDescription(
+          "نبحث عن شخص يتولى مسك حساب التيك توك الخاص بالسيرفر.\n\n"+
+          "إذا كنت تقدر تساعد في زيادة أعضاء السيرفر، وتكون متواصل في تنزيل المحتوى، "+
+          "وتلتزم بعدم تنزيل أي شيء غير لائق، اضغط على الزر بالأسفل وعبّي بياناتك."
+        )
+    ],
+    components:[row(btn("tiktok_apply","تقديم مسك حساب تيك توك",ButtonStyle.Success,"📱"))]
+  });
+
+  db.tiktokPanelMessageId=msg.id;
+  save();
+  return msg;
+}
+
+async function ensureTiktokPanel(){
+  const ch=await client.channels.fetch(C.tiktokPanel).catch(()=>null);
+  if(!ch?.isTextBased()){
+    console.error("Tiktok panel channel not found:",C.tiktokPanel);
+    return;
+  }
+
+  if(db.tiktokPanelMessageId&&await ch.messages.fetch(db.tiktokPanelMessageId).catch(()=>null))return;
+  await sendTiktokPanel(ch);
+}
+
+function suggestionModal(){
+  return modal("suggestion_form","إرسال اقتراح",[
+    ["suggestion_text","اكتب اقتراحك بالتفصيل",TextInputStyle.Paragraph]
+  ]);
+}
+
+async function submitSuggestion(i){
+  await i.deferReply({ephemeral:true});
+
+  const last=Number(db.suggestionCooldowns[i.user.id]||0);
+  const remaining=86400000-(Date.now()-last);
+
+  if(remaining>0){
+    const h=Math.floor(remaining/3600000);
+    const m=Math.ceil((remaining%3600000)/60000);
+    return i.editReply({
+      content:`تقدر ترسل اقتراح مرة وحدة في اليوم 🤍\nباقي تقريباً **${h} ساعة و${m} دقيقة**.`
+    });
+  }
+
+  const ch=await i.guild.channels.fetch(C.suggestions).catch(()=>null);
+  if(!ch?.isTextBased())return i.editReply({content:"روم الاقتراحات غير موجود أو غير صالح."});
+
+  const content=i.fields.getTextInputValue("suggestion_text").trim();
+  if(!content)return i.editReply({content:"اكتب اقتراحك أولاً."});
+
+  const sid=Date.now().toString(36)+"-"+i.user.id;
+
+  const embed=new EmbedBuilder()
+    .setColor(0x5865f2)
+    .setTitle("💡 اقتراح جديد")
+    .setDescription(content.slice(0,4000))
+    .addFields(
+      {name:"صاحب الاقتراح",value:`<@${i.user.id}>`,inline:true},
+      {name:"🤝 اتفق",value:"0",inline:true},
+      {name:"👎 لا اتفق",value:"0",inline:true}
+    )
+    .setFooter({text:"كل عضو يقدر يصوّت مرة واحدة على هذا الاقتراح"})
+    .setTimestamp();
+
+  const msg=await ch.send({
+    embeds:[embed],
+    components:[row(
+      btn(`suggest_agree:${sid}`,"اتفق",ButtonStyle.Success,"🤝"),
+      btn(`suggest_disagree:${sid}`,"لا اتفق",ButtonStyle.Danger,"👎")
+    )],
+    allowedMentions:{users:[i.user.id]}
+  });
+
+  db.suggestions[sid]={
+    id:sid,messageId:msg.id,channelId:ch.id,
+    ownerId:i.user.id,content,votes:{},createdAt:Date.now()
+  };
+
+  db.suggestionCooldowns[i.user.id]=Date.now();
+  save();
+  await sendSuggestionPanel(ch);
+
+  return i.editReply({content:"تم إرسال اقتراحك 🤍"});
+}
+
+async function voteSuggestion(i,sid,choice){
+  await i.deferReply({ephemeral:true});
+
+  const s=db.suggestions[sid];
+  if(!s)return i.editReply({content:"الاقتراح هذا غير موجود أو تم حذفه."});
+
+  s.votes||={};
+
+  if(s.votes[i.user.id]){
+    return i.editReply({
+      content:"صوّتّ على الاقتراح هذا من قبل، مسموح لك تصوّت مرة واحدة لكل اقتراح 🤍"
+    });
+  }
+
+  s.votes[i.user.id]=choice;
+  save();
+
+  const agree=Object.values(s.votes).filter(v=>v==="agree").length;
+  const disagree=Object.values(s.votes).filter(v=>v==="disagree").length;
+
+  const ch=await client.channels.fetch(s.channelId).catch(()=>null);
+  const msg=await ch?.messages.fetch(s.messageId).catch(()=>null);
+
+  if(msg){
+    const e=EmbedBuilder.from(msg.embeds[0]);
+    e.setFields(
+      {name:"صاحب الاقتراح",value:`<@${s.ownerId}>`,inline:true},
+      {name:"🤝 اتفق",value:String(agree),inline:true},
+      {name:"👎 لا اتفق",value:String(disagree),inline:true}
+    );
+    await msg.edit({embeds:[e]}).catch(console.error);
+  }
+
+  return i.editReply({
+    content:choice==="agree"?"تم تسجيل تصويتك بـ **اتفق** 🤝":"تم تسجيل تصويتك بـ **لا اتفق** 👎"
+  });
+}
+
+function tiktokModal(){
+  return modal("tiktok_application_form","تقديم مسك حساب تيك توك",[
+    ["age","عمرك؟",TextInputStyle.Short],
+    ["country","دولتك؟",TextInputStyle.Short],
+    ["growth","تضمن زيادة أعضاء؟",TextInputStyle.Paragraph],
+    ["posting","تضمن تكون متواصل تنزيل؟",TextInputStyle.Paragraph],
+    ["safe","تحلف بعدم تنزيل شي غير لائق؟",TextInputStyle.Paragraph]
+  ]);
+}
+
+async function submitTiktokApp(i){
+  await i.deferReply({ephemeral:true});
+
+  const ch=await i.guild.channels.fetch(C.tiktokInbox).catch(()=>null);
+  if(!ch?.isTextBased()||ch.guildId!==i.guildId){
+    return i.editReply({content:"روم استلام تقديمات التيك توك غير موجود أو غير صالح."});
+  }
+
+  const answers=[
+    ["العمر","age"],["الدولة","country"],
+    ["تضمن زيادة أعضاء؟","growth"],
+    ["تضمن تكون متواصل تنزيل؟","posting"],
+    ["تحلف بعدم تنزيل شي غير لائق؟","safe"]
+  ];
+
+  const aid=Date.now().toString(36)+"-"+i.user.id;
+
+  const app={
+    id:aid,userId:i.user.id,guildId:i.guildId,
+    status:"pending",createdAt:Date.now(),
+    answers:Object.fromEntries(answers.map(([l,k])=>[
+      k,i.fields.getTextInputValue(k).trim()
+    ]))
+  };
+
+  const embed=new EmbedBuilder()
+    .setColor(0x5865f2)
+    .setTitle("📱 طلب تقديم مسك حساب تيك توك")
+    .setDescription(`**المتقدم:** <@${i.user.id}>\n**ID:** ${i.user.id}\n**رقم الطلب:** ${aid}`)
+    .addFields(answers.map(([l,k])=>({
+      name:l,value:app.answers[k].slice(0,1024)||"لم تتم الإجابة",inline:false
+    })))
+    .setTimestamp();
+
+  const msg=await ch.send({
+    embeds:[embed],
+    components:[row(
+      btn(`tiktok_accept:${aid}`,"قبول",ButtonStyle.Success,"✅"),
+      btn(`tiktok_reject:${aid}`,"رفض",ButtonStyle.Danger,"❌")
+    )],
+    allowedMentions:{parse:[]}
+  });
+
+  app.messageId=msg.id;
+  app.channelId=ch.id;
+  db.tiktokApplications[aid]=app;
+  save();
+
+  return i.editReply({content:"تم إرسال تقديمك لمسك حساب تيك توك بنجاح 🤍\nانتظر رد الإدارة."});
+}
+
+async function decideTiktok(i,yes,aid){
+  if(!hasAnyRole(i.member,C.tiktokDecisionRoles)){
+    return i.reply({content:"هذا الزر مخصص للرتب الثلاث المحددة فقط.",ephemeral:true});
+  }
+
+  const app=db.tiktokApplications[aid];
+  if(!app)return i.reply({content:"طلب التقديم غير موجود أو تم حذفه.",ephemeral:true});
+  if(app.status!=="pending")return i.reply({content:"تم اتخاذ قرار على هذا التقديم من قبل.",ephemeral:true});
+
+  await i.deferUpdate();
+
+  const member=await i.guild.members.fetch(app.userId).catch(()=>null);
+  if(!member)return i.followUp({content:"المتقدم لم يعد موجوداً في السيرفر.",ephemeral:true});
+
+  if(yes){
+    try{
+      await member.roles.add(C.tiktokAcceptedRole,"قبول تقديم مسك حساب تيك توك");
+    }catch(err){
+      console.error(err);
+      return i.followUp({
+        content:"ماقدرتش نعطي العضو رتبة تيك توك. تأكد من Manage Roles وترتيب الرتب.",
+        ephemeral:true
+      });
+    }
+  }
+
+  app.status=yes?"accepted":"rejected";
+  app.decidedBy=i.user.id;
+  app.decidedAt=Date.now();
+  save();
+
+  await i.message.edit({
+    embeds:[
+      EmbedBuilder.from(i.message.embeds[0])
+        .setColor(yes?0x22c55e:0xef4444)
+        .setFooter({text:`تم ${yes?"قبول":"رفض"} الطلب بواسطة ${i.user.tag}`})
+    ],
+    components:[row(
+      btn("tiktok_finished",yes?"تم القبول":"تم الرفض",yes?ButtonStyle.Success:ButtonStyle.Danger).setDisabled(true)
+    )]
+  });
+
+  try{
+    await member.send({
+      embeds:[
+        new EmbedBuilder()
+          .setColor(yes?0x22c55e:0xef4444)
+          .setTitle(yes?"✅ تم قبول تقديمك":"❌ تم رفض تقديمك")
+          .setDescription(yes?"مبروك! تمت الموافقة على تقديمك لمسك حساب تيك توك 🤍":"نعتذر منك، تم رفض تقديمك لمسك حساب تيك توك.")
+          .setTimestamp()
+      ]
+    });
+  }catch(err){
+    console.error("Tiktok DM:",err);
+  }
+
+  return i.followUp({
+    content:yes?"تم قبول تقديم التيك توك وإعطاء العضو رتبة تيك توك فقط.":"تم رفض تقديم التيك توك.",
+    ephemeral:true
+  });
+}
+
+async function setup(guild,fallback){
+  await panel(
+    guild,C.ticket,fallback,
+    "🎫 مركز الدعم والشكاوى",
+    "اختر نوع التكت، ثم اكتب سبب فتحه في النموذج. يرجى الانتظار وعدم عمل منشن.",
+    [row(
+      btn("new_complaint","شكوى على إداري",ButtonStyle.Danger,"⚠️"),
+      btn("new_support","دعم فني",ButtonStyle.Primary,"🛠️")
+    )]
+  );
+
+  await panel(
+    guild,C.apps,fallback,
+    "📝 التقديم للإدارة",
+    "اضغط الزر وأجب عن الأسئلة الستة على مرحلتين. سيتم إرسال طلبك للإدارة.",
+    [row(btn("apply","تقديم إدارة",ButtonStyle.Success,"📨"))]
+  );
+
+  await ensureTiktokPanel();
+
+  await panel(
+    guild,C.adminTicket,fallback,
+    "🎫 تكت الإدارة",
+    "إذا عندك مشكلة أو اعتراض افتح تكت واكتب السبب.",
+    [row(btn("new_admin","فتح تكت إدارة",ButtonStyle.Primary,"🎫"))]
+  );
+
+  const g=await guild.channels.fetch(C.genderPanel).catch(()=>null);
+  if(!g?.isTextBased()||g.guildId!==guild.id){
+    throw new Error("روم لوحة الرتب الجديد غير موجود أو غير صالح.");
+  }
+
+  await g.send({
+    embeds:[
+      new EmbedBuilder()
+        .setColor(0xec4899)
+        .setTitle("🌸 اختر رتبتك")
+        .setDescription("اضغط على الزر المناسب لك لتفعيل الرتبة.\nيمكنك تغيير اختيارك في أي وقت.")
+    ],
+    components:[row(
+      btn("gender_girl","Girl",ButtonStyle.Primary,"🌸"),
+      btn("gender_man","MAN",ButtonStyle.Secondary,"🖤")
+    )]
+  });
+}
+
+async function ensureTicketCategory(guild,kind){
+  const name=kind==="admin"?"تكتات الإدارة":"التكتات العادية";
+  let cat=guild.channels.cache.find(ch=>ch.type===ChannelType.GuildCategory&&ch.name===name);
+  if(!cat)cat=await guild.channels.create({name,type:ChannelType.GuildCategory});
+  return cat;
+}
+
+async function createTicket(i,kind,reason){
+  await i.deferReply({ephemeral:true});
+
+  const old=Object.entries(db.tickets).find(([id,t])=>
+    t.guild===i.guildId&&t.owner===i.user.id&&!t.closed
+  );
+
+  if(old)return i.editReply({content:"عندك تكت مفتوح: <#"+old[0]+">"});
+
+  const name=i.user.username.toLowerCase().replace(/[^a-z0-9-]/g,"").slice(0,15)||"member";
+  const parent=await ensureTicketCategory(i.guild,kind);
+
+  const overwrites=[
+    {id:i.guild.roles.everyone.id,deny:[PermissionFlagsBits.ViewChannel]},
+    {id:i.user.id,allow:[
+      PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,
+      PermissionFlagsBits.ReadMessageHistory,PermissionFlagsBits.AttachFiles
+    ]},
+    {id:client.user.id,allow:[
+      PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,
+      PermissionFlagsBits.ReadMessageHistory,PermissionFlagsBits.ManageChannels
+    ]}
+  ];
+
+  if(kind==="admin"){
+    for(const roleId of C.adminTicketClaimRoles){
+      overwrites.push({
+        id:roleId,
+        allow:[
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory
+        ]
+      });
+    }
+  }else{
+    for(const roleId of C.normalTicketClaimRoles){
+      overwrites.push({
+        id:roleId,
+        allow:[
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+          PermissionFlagsBits.ManageMessages
+        ]
+      });
+    }
+  }
+
+  const ch=await i.guild.channels.create({
+    name:"ticket-"+kind+"-"+name,
+    parent:parent.id,
+    type:ChannelType.GuildText,
+    topic:"owner:"+i.user.id+" kind:"+kind,
+    permissionOverwrites:overwrites
+  });
+
+  db.tickets[ch.id]={
+    guild:i.guildId,owner:i.user.id,kind,reason,claimer:null,closed:false
+  };
+  save();
+
+  const title={
+    complaint:"شكوى على إداري",
+    support:"دعم فني",
+    admin:"تكت إدارة"
+  }[kind];
+
+  const e=new EmbedBuilder()
+    .setColor(0x7c3aed)
+    .setTitle("🎫 "+title)
+    .setDescription(
+      "تم فتح تكتك. **يرجى الانتظار حتى يستلمه أحد أفراد الإدارة، ورجاءً عدم عمل منشن.**"
+    )
+    .addFields(
+      {name:"صاحب التكت",value:"<@"+i.user.id+">",inline:true},
+      {name:"سبب فتح التكت",value:reason.slice(0,1024)}
+    );
+
+  const roles=kind==="admin"?C.adminTicketClaimRoles:C.normalTicketClaimRoles;
+
+  await ch.send({
+    content:roles.map(id=>"<@&"+id+">").join(" "),
+    embeds:[e],
+    components:[row(
+      btn("claim","استلام",ButtonStyle.Success,"📥"),
+      btn("addperson","إضافة شخص",ButtonStyle.Primary,"➕"),
+      btn("summon","استدعاء",ButtonStyle.Secondary,"📣"),
+      btn("close_ticket","قفل تكت",ButtonStyle.Danger,"🔒")
+    )],
+    allowedMentions:{roles}
+  });
+
+  return i.editReply({content:"تم فتح تكتك: <#"+ch.id+">"});
+}
+
+function appModal(){
+  return modal("application_form","تقديم إدارة - 1",[
+    ["name","1- اسمك",TextInputStyle.Short],
+    ["age","2- عمرك",TextInputStyle.Short],
+    ["experience","3- خبراتك",TextInputStyle.Paragraph],
+    ["activity","4- كم مدة تفاعلك؟",TextInputStyle.Short],
+    ["oath","5- هل مستعد تحلف بعدم خيانة؟",TextInputStyle.Paragraph]
+  ]);
+}
+
+function appTagModal(){
+  return modal("application_tag_form","تقديم إدارة - 2",[
+    ["tag","6- هل بإمكانك وضع تاق ورابط؟",TextInputStyle.Paragraph]
+  ]);
+}
+
+async function submitApp(i){
+  const answers={
+    name:i.fields.getTextInputValue("name").trim(),
+    age:i.fields.getTextInputValue("age").trim(),
+    experience:i.fields.getTextInputValue("experience").trim(),
+    activity:i.fields.getTextInputValue("activity").trim(),
+    oath:i.fields.getTextInputValue("oath").trim()
+  };
+
+  pendingAppAnswers.set(i.user.id,{
+    guildId:i.guildId,answers,createdAt:Date.now()
+  });
+
+  return i.reply({
+    content:"✅ تم حفظ إجاباتك الخمسة بنجاح.\nاضغط على الزر بالأسفل لإكمال السؤال السادس وإرسال تقديمك للإدارة.",
+    components:[row(
+      btn("application_continue","السؤال السادس - إكمال التقديم",ButtonStyle.Success,"➡️")
+    )],
+    ephemeral:true
+  });
+}
+
+async function submitAppTag(i){
+  const p=pendingAppAnswers.get(i.user.id);
+
+  if(!p||p.guildId!==i.guildId){
+    return i.reply({content:"انتهت بيانات تقديمك. اضغط تقديم إدارة وابدأ من جديد.",ephemeral:true});
+  }
+
+  if(Date.now()-p.createdAt>900000){
+    pendingAppAnswers.delete(i.user.id);
+    return i.reply({content:"انتهى وقت التقديم. اضغط تقديم إدارة وابدأ من جديد.",ephemeral:true});
+  }
+
+  await i.deferReply({ephemeral:true});
+
+  const ch=await i.guild.channels.fetch(C.applicationsInbox).catch(()=>null);
+  if(!ch?.isTextBased()||ch.guildId!==i.guildId){
+    return i.editReply({content:"روم استلام التقديمات غير موجود في هذا السيرفر."});
+  }
+
+  const labels=[
+    ["اسمك","name"],["عمرك","age"],["خبراتك","experience"],
+    ["مدة تفاعلك","activity"],["مستعد تحلف بعدم خيانة؟","oath"]
+  ];
+
+  const tag=i.fields.getTextInputValue("tag").trim();
+
+  const fields=labels.map(([l,k])=>({
+    name:l,value:p.answers[k].slice(0,1024)||"لم تتم الإجابة",inline:false
+  }));
+
+  fields.push({
+    name:"هل بإمكانك وضع تاق ورابط؟",
+    value:tag.slice(0,1024)||"لم تتم الإجابة",
+    inline:false
+  });
+
+  const e=new EmbedBuilder()
+    .setColor(0x5865f2)
+    .setTitle("📨 طلب تقديم إدارة")
+    .setDescription("المتقدم: <@"+i.user.id+">\nID: "+i.user.id)
+    .addFields(fields)
+    .setTimestamp();
+
+  await ch.send({
+    embeds:[e],
+    components:[row(
+      btn("accept:"+i.user.id,"قبول",ButtonStyle.Success,"✅"),
+      btn("reject:"+i.user.id,"رفض",ButtonStyle.Danger,"❌")
+    )],
+    allowedMentions:{parse:[]}
+  });
+
+  pendingAppAnswers.delete(i.user.id);
+  return i.editReply({content:"تم إرسال تقديمك بجميع الإجابات الستة، انتظر رد الإدارة."});
+}
+
+async function decide(i,yes,id){
+  if(!manager(i.member)){
+    return i.reply({content:"هذا الزر للإدارة العليا فقط.",ephemeral:true});
+  }
+
+  await i.deferUpdate();
+
+  if(yes){
+    const m=await i.guild.members.fetch(id).catch(()=>null);
+    if(!m)return i.followUp({content:"العضو غير موجود في السيرفر.",ephemeral:true});
+
+    try{
+      await m.roles.add([C.staff,C.accepted],"قبول تقديم الإدارة");
+    }catch(err){
+      console.error(err);
+      return i.followUp({
+        content:"ما قدرتش نعطي العضو الرتبتين. تأكد من Manage Roles وترتيب الرتب.",
+        ephemeral:true
+      });
+    }
+  }
+
+  await i.message.edit({
+    components:[row(
+      btn("finished",yes?"تم القبول":"تم الرفض",yes?ButtonStyle.Success:ButtonStyle.Danger).setDisabled(true)
+    )]
+  });
+
+  return i.followUp({
+    content:yes?"تم قبول العضو وإعطاؤه الرتبتين.":"تم رفض التقديم.",
+    ephemeral:true
+  });
+}
+
+async function dismissMember(i,target){
+  await i.deferReply({ephemeral:true});
+
+  if(target.id===i.user.id)return i.editReply({content:"ما تقدرش تفصل نفسك بهذا الأمر."});
+  if(target.id===i.guild.ownerId)return i.editReply({content:"ما تقدرش تفصل مالك السيرفر."});
+
+  const removable=target.roles.cache
+    .filter(r=>r.id!==i.guild.id&&!C.dismissalKeepRoles.includes(r.id)&&!r.managed)
+    .map(r=>r.id);
+
+  if(!removable.length){
+    return i.editReply({content:"العضو ما عندهش رتب قابلة للإزالة غير الرتب المستثناة."});
+  }
+
+  try{
+    await target.roles.remove(removable,"فصل عضو بأمر الإدارة");
+    await target.roles.add(C.blacklistRole,"إضافة رتبة البلاك ليست بعد الفصل");
+  }catch(err){
+    console.error("Dismiss member error:",err);
+    return i.editReply({
+      content:"ماقدرتش ننحي الرتب. تأكد من Manage Roles وأن أعلى رتبة للبوت أعلى من رتب العضو."
+    });
+  }
+
+  const kept=target.roles.cache
+    .filter(r=>C.dismissalKeepRoles.includes(r.id))
+    .map(r=>`<@&${r.id}>`);
+
+  return i.editReply({
+    content:
+      `تم فصل <@${target.id}> بنجاح.\n`+
+      `عدد الرتب التي تمت إزالتها: **${removable.length}**\n`+
+      `الرتب المستثناة الموجودة عنده: ${kept.length?kept.join("، "):"لا توجد"}`,
+    allowedMentions:{users:[]}
+  });
+}
+
+async function blacklistMember(i,target){
+  await i.deferReply({ephemeral:true});
+
+  if(target.id===i.user.id)return i.editReply({content:"ما تقدرش تضيف نفسك للقائمة السوداء."});
+  if(target.roles.cache.has(C.blacklistRole)){
+    return i.editReply({content:"العضو عنده رتبة البلاك ليست بالفعل."});
+  }
+
+  try{
+    await target.roles.add(C.blacklistRole,"إضافة عضو إلى القائمة السوداء");
+  }catch(err){
+    console.error(err);
+    return i.editReply({
+      content:"ماقدرتش نعطي العضو رتبة البلاك ليست. تأكد من Manage Roles وأن رتبة البوت أعلى من رتبة البلاك ليست."
+    });
+  }
+
+  return i.editReply({
+    content:`تمت إضافة <@${target.id}> إلى البلاك ليست بنجاح.`,
+    allowedMentions:{users:[]}
+  });
+}
+
+async function dismissMemberMessage(message,target){
+  if(target.id===message.author.id)return message.reply("ما تقدرش تفصل نفسك بهذا الأمر.");
+  if(target.id===message.guild.ownerId)return message.reply("ما تقدرش تفصل مالك السيرفر.");
+
+  const removable=target.roles.cache
+    .filter(r=>r.id!==message.guild.id&&!C.dismissalKeepRoles.includes(r.id)&&!r.managed)
+    .map(r=>r.id);
+
+  if(!removable.length){
+    return message.reply("العضو ما عندهش رتب قابلة للإزالة غير الرتب المستثناة.");
+  }
+
+  try{
+    await target.roles.remove(removable,"فصل عضو بأمر كتابي");
+  }catch(err){
+    console.error(err);
+    return message.reply("ماقدرتش ننحي الرتب. تأكد من Manage Roles وأن أعلى رتبة للبوت أعلى من رتب العضو.");
+  }
+
+  const kept=target.roles.cache
+    .filter(r=>C.dismissalKeepRoles.includes(r.id))
+    .map(r=>`<@&${r.id}>`);
+
+  return message.reply({
+    content:
+      `تم فصل <@${target.id}> بنجاح.\n`+
+      `عدد الرتب التي تمت إزالتها: **${removable.length}**\n`+
+      `الرتب المستثناة الموجودة عنده: ${kept.length?kept.join("، "):"لا توجد"}`,
+    allowedMentions:{users:[]}
+  });
+}
+
+async function blacklistMemberMessage(message,target){
+  if(target.id===message.author.id)return message.reply("ما تقدرش تضيف نفسك للقائمة السوداء.");
+  if(target.roles.cache.has(C.blacklistRole)){
+    return message.reply("العضو عنده رتبة البلاك ليست بالفعل.");
+  }
+
+  try{
+    await target.roles.add(C.blacklistRole,"إضافة عضو إلى القائمة السوداء بأمر كتابي");
+  }catch(err){
+    console.error(err);
+    return message.reply("ماقدرتش نعطي العضو رتبة البلاك ليست. تأكد من Manage Roles وأن أعلى رتبة للبوت أعلى من رتبة البلاك ليست.");
+  }
+
+  return message.reply({
+    content:`تمت إضافة <@${target.id}> إلى البلاك ليست بنجاح.`,
+    allowedMentions:{users:[]}
+  });
+}
+
+async function ticketAction(i,action){
+  const t=db.tickets[i.channelId];
+
+  if(!t||t.closed){
+    return i.reply({content:"التكت غير موجود أو مقفول.",ephemeral:true});
+  }
+
+  if(action==="addperson"){
+    if(!staff(i.member))return i.reply({content:"للإدارة فقط.",ephemeral:true});
+    return i.showModal(modal("add_member","إضافة شخص للتكت",[
+      ["member_id","اكتب ID العضو",TextInputStyle.Short]
+    ]));
+  }
+
+  if(action==="claim"){
+    const allowed=t.kind==="admin"
+      ?hasAnyRole(i.member,C.adminTicketClaimRoles)
+      :hasAnyRole(i.member,C.normalTicketClaimRoles);
+
+    if(!allowed){
+      return i.reply({
+        content:t.kind==="admin"?"استلام تكت الإدارة للرتب الثلاث المحددة فقط.":"استلام التكت للرتبة المحددة فقط.",
+        ephemeral:true
+      });
+    }
+
+    if(t.claimer)return i.reply({content:"استلمه إداري آخر بالفعل.",ephemeral:true});
+
+    await i.deferReply({ephemeral:true});
+    t.claimer=i.user.id;
+    save();
+
+    await i.channel.send({content:"تم استلام التكت بواسطة <@"+i.user.id+">."});
+    return i.editReply({content:"تم استلام التكت باسمك."});
+  }
+
+  if(action==="summon"){
+    if(!staff(i.member))return i.reply({content:"للإدارة فقط.",ephemeral:true});
+
+    const left=900000-(Date.now()-(t.lastSummonAt||0));
+    if(left>0){
+      return i.reply({
+        content:"تقدر تستدعي صاحب التكت مرة كل 15 دقيقة. انتظر "+Math.ceil(left/60000)+" دقيقة.",
+        ephemeral:true
+      });
+    }
+
+    await i.deferReply({ephemeral:true});
+    t.lastSummonAt=Date.now();
+    save();
+
+    await i.channel.send({
+      content:"📣 <@"+t.owner+"> الإدارة تستدعيك للتكت.",
+      allowedMentions:{users:[t.owner]}
+    });
+
+    return i.editReply({content:"تم استدعاء صاحب التكت."});
+  }
+
+  if(action==="close_ticket"){
+    if(t.claimer!==i.user.id){
+      return i.reply({content:"قفل التكت مسموح فقط للي استلمه.",ephemeral:true});
+    }
+
+    await i.deferReply({ephemeral:true});
+    t.closed=true;
+    save();
+
+    await i.editReply({content:"سيتم قفل التكت بعد 5 ثوانٍ."});
+    setTimeout(()=>i.channel.delete().catch(()=>{}),5000);
+  }
+}
+
+function getWarnings(uid){
+  return Array.isArray(db.adminWarnings[uid])?db.adminWarnings[uid]:[];
+}
+
+function warningStage(count){
+  return count>=3?2:count-1;
+}
+
+function warningEmbed(member,warnings){
+  const lines=warnings.slice().reverse().map((w,index)=>
+    `**${warnings.length-index})** ${w.reason}\nالمنفذ: <@${w.moderator}>\nالتاريخ: <t:${Math.floor(w.timestamp/1000)}:F>`
+  );
+
+  return new EmbedBuilder()
+    .setColor(0xf59e0b)
+    .setTitle("⚠️ سجل التحذيرات الإدارية")
+    .setDescription(
+      `الإداري: <@${member.id}>\nعدد التحذيرات: **${warnings.length}**\n\n${lines.join("\n\n")}`.slice(0,4000)
+    )
+    .setTimestamp();
+}
+
+async function showAdminWarnings(i,member){
+  await i.deferReply({ephemeral:true});
+  const w=getWarnings(member.id);
+
+  if(!w.length){
+    return i.editReply({content:`<@${member.id}> ما عندهش تحذيرات إدارية مسجلة.`});
+  }
+
+  return i.editReply({embeds:[warningEmbed(member,w)],allowedMentions:{users:[]}});
+}
+
+async function clearAdminWarnings({target,reply}){
+  const held=C.warningRoles.filter(id=>target.roles.cache.has(id));
+
+  try{
+    if(held.length)await target.roles.remove(held,"مسح جميع التحذيرات الإدارية");
+  }catch(err){
+    console.error(err);
+    return reply({
+      content:"ماقدرتش ننحي رتبة التحذير. تأكد من Manage Roles وترتيب رتب البوت.",
+      ephemeral:true
+    });
+  }
+
+  const previous=getWarnings(target.id).length;
+  delete db.adminWarnings[target.id];
+
+  for(const d of Object.values(db.warningDecisions)){
+    if(d.userId===target.id&&d.status==="pending"){
+      d.status="cleared";
+      d.clearedAt=Date.now();
+    }
+  }
+
+  save();
+
+  return reply({
+    content:
+      `تم مسح تحذيرات <@${target.id}> بنجاح.\n`+
+      `عدد التحذيرات المحذوفة: **${previous}**\n`+
+      `تمت إزالة رتبة التحذير منه.`,
+    ephemeral:true
+  });
+}
+
+async function addAdminWarning({guild,target,moderator,reason,reply}){
+  const mid=moderator.id||moderator.user?.id;
+
+  if(target.user.bot)return reply({content:"ما تقدرش تحذر بوت.",ephemeral:true});
+  if(target.id===mid)return reply({content:"ما تقدرش تحذر نفسك.",ephemeral:true});
+
+  const warnings=getWarnings(target.id);
+  const warningTimestamp=Date.now();
+
+  warnings.push({
+    reason:reason.trim(),
+    moderator:mid,
+    timestamp:warningTimestamp
+  });
+
+  db.adminWarnings[target.id]=warnings;
+
+  // تسجيل التحذير ضمن دوام الإداري الذي تلقاه
+  const targetSession=db.attendance.sessions[target.id];
+
+  if(targetSession&&warningTimestamp>=targetSession.startedAt){
+    targetSession.warningCount=(targetSession.warningCount||0)+1;
+  }
+
+  const count=warnings.length;
+  const index=warningStage(count);
+
+  try{
+    if(count<=3){
+      const old=C.warningRoles.filter((id,n)=>n!==index&&target.roles.cache.has(id));
+      if(old.length)await target.roles.remove(old,"تحديث رتبة مرحلة التحذير الإداري");
+
+      const wanted=C.warningRoles[index];
+      if(!target.roles.cache.has(wanted)){
+        await target.roles.add(wanted,"رتبة التحذير الإداري رقم "+count);
+      }
+    }else{
+      const old=C.warningRoles.slice(0,2).filter(id=>target.roles.cache.has(id));
+      if(old.length)await target.roles.remove(old,"تثبيت مرحلة التحذير الثالثة");
+
+      if(!target.roles.cache.has(C.warningRoles[2])){
+        await target.roles.add(C.warningRoles[2],"تثبيت مرحلة التحذير الثالثة");
+      }
+    }
+  }catch(err){
+    console.error(err);
+    save();
+    return reply({
+      content:"تم تسجيل التحذير، لكن ما قدرتش نحدّث رتبة التحذير. تأكد من Manage Roles وترتيب الرتب.",
+      ephemeral:true
+    });
+  }
+
+  save();
+
+  if(count===3){
+    const ch=await guild.channels.fetch(C.warningAnnouncement).catch(()=>null);
+
+    if(ch?.isTextBased()){
+      const key=`${target.id}:${Date.now()}`;
+
+      db.warningDecisions[key]={
+        userId:target.id,status:"pending",createdAt:Date.now()
+      };
+      save();
+
+      const e=new EmbedBuilder()
+        .setColor(0xdc2626)
+        .setTitle("🚨 وصل الإداري إلى 3 تحذيرات!")
+        .setDescription(
+          `**الإداري:** <@${target.id}>\n`+
+          `**عدد التحذيرات:** ${count}\n`+
+          `**آخر سبب:** ${reason}\n`+
+          `**منفذ التحذير:** <@${mid}>\n\n`+
+          `يرجى من الإدارة العليا اتخاذ القرار.`
+        )
+        .setFooter({
+          text:"قرار الفصل يسحب كل رتب العضو ويُبقي رتبة الاستثناء المحددة فقط."
+        })
+        .setTimestamp();
+
+      await ch.send({
+        content:`<@${target.id}>`,
+        embeds:[e],
+        components:[row(
+          btn(`warn_fire:${key}`,"فصل",ButtonStyle.Danger,"⛔"),
+          btn(`warn_cancel:${key}`,"إلغاء",ButtonStyle.Secondary,"↩️")
+        )],
+        allowedMentions:{users:[target.id]}
+      }).catch(console.error);
+    }
+  }
+
+  return reply({
+    content:
+      `تم إعطاء <@${target.id}> التحذير رقم **${count}**.\n`+
+      `رتبة المرحلة: <@&${C.warningRoles[index]}>`+
+      (count===3?"\nتم إرسال إعلان القرار للإدارة العليا.":count>3?"\nوصل الإداري للمرحلة الثالثة بالفعل؛ لن يتكرر إعلان الفصل.":""),
+    ephemeral:true
+  });
+}
+
+async function warningDecision(i,action,key){
+  if(!canDecideWarning(i.member)){
+    return i.reply({content:"هذا القرار مخصص لرتب الإدارة العليا الثلاث فقط.",ephemeral:true});
+  }
+
+  const d=db.warningDecisions[key];
+
+  if(!d||d.status!=="pending"){
+    return i.reply({content:"هذا القرار تم التعامل معه بالفعل أو لم يعد موجوداً.",ephemeral:true});
+  }
+
+  await i.deferUpdate();
+
+  const member=await i.guild.members.fetch(d.userId).catch(()=>null);
+  if(!member)return i.followUp({content:"الإداري غير موجود في السيرفر.",ephemeral:true});
+
+  if(action==="fire"){
+    try{
+      const keep=member.roles.cache
+        .filter(r=>r.id!==i.guild.id&&C.dismissalKeepRoles.includes(r.id)&&!r.managed)
+        .map(r=>r.id);
+
+      await member.roles.set(keep,"فصل إداري بعد وصوله إلى ثلاثة تحذيرات");
+    }catch(err){
+      console.error(err);
+      return i.followUp({
+        content:"ماقدرتش نسحب الرتب. تأكد من Manage Roles وأن أعلى رتبة للبوت أعلى من كل رتب العضو.",
+        ephemeral:true
+      });
+    }
+
+    d.status="fired";
+  }else{
+    d.status="cancelled";
+  }
+
+  d.decidedBy=i.user.id;
+  d.decidedAt=Date.now();
+  save();
+
+  await i.message.edit({
+    embeds:[
+      EmbedBuilder.from(i.message.embeds[0])
+        .setColor(action==="fire"?0x991b1b:0x6b7280)
+        .setFooter({
+          text:action==="fire"
+            ?"تم تنفيذ قرار الفصل بواسطة "+i.user.tag
+            :"تم إلغاء قرار الفصل بواسطة "+i.user.tag+" — سجل التحذيرات لم يتغير."
+        })
+    ],
+    components:[row(
+      btn(
+        action==="fire"?"warn_done_fire":"warn_done_cancel",
+        action==="fire"?"تم الفصل":"تم الإلغاء",
+        action==="fire"?ButtonStyle.Danger:ButtonStyle.Secondary
+      ).setDisabled(true)
+    )]
+  });
+}
+
+client.on("guildMemberAdd",async member=>{
+  let inviterId=null,inviteCode=null;
+
+  try{
+    const previous=inviteUses.get(member.guild.id)||new Map();
+    const current=await member.guild.invites.fetch();
+    const used=current.find(inv=>
+      (inv.uses??0)>(previous.get(inv.code)??0)
+    );
+
+    if(used){
+      inviterId=used.inviter?.id||null;
+      inviteCode=used.code;
+    }
+
+    inviteUses.set(
+      member.guild.id,
+      new Map(current.map(inv=>[inv.code,inv.uses??0]))
+    );
+  }catch(err){
+    console.error("Could not identify invite:",err.message);
+  }
+
+  db.inviteTracking[member.id]={
+    inviterId,inviteCode,joinedAt:Date.now(),guildId:member.guild.id
+  };
+  save();
+
+  const ch=await member.guild.channels.fetch(C.joinLeaveLog).catch(()=>null);
+  if(!ch?.isTextBased())return;
+
+  const e=new EmbedBuilder()
+    .setColor(0x22c55e)
+    .setTitle("📥 عضو جديد دخل السيرفر")
+    .setDescription(
+      `**العضو:** <@${member.id}>\n`+
+      `**اسم العضو:** ${member.user.tag}\n`+
+      `**ID:** \`${member.id}\`\n`+
+      `**الداعي:** ${inviterId?`<@${inviterId}>`:"غير معروف"}\n`+
+      `**كود الدعوة:** ${inviteCode?`\`${inviteCode}\``:"غير معروف"}`
+    )
+    .setThumbnail(member.user.displayAvatarURL())
+    .setTimestamp();
+
+  await ch.send({
+    embeds:[e],
+    allowedMentions:{users:[member.id,...(inviterId?[inviterId]:[])]}
+  }).catch(console.error);
+});
+
+client.on("guildMemberRemove",async member=>{
+  const tr=db.inviteTracking?.[member.id]||null;
+  const inviterId=tr?.inviterId||null;
+  const ch=await member.guild.channels.fetch(C.joinLeaveLog).catch(()=>null);
+
+  if(ch?.isTextBased()){
+    const e=new EmbedBuilder()
+      .setColor(0xef4444)
+      .setTitle("📤 عضو غادر السيرفر")
+      .setDescription(
+        `**العضو:** <@${member.id}>\n`+
+        `**اسم العضو:** ${member.user.tag}\n`+
+        `**ID:** \`${member.id}\`\n`+
+        `**الداعي وقت دخوله:** ${inviterId?`<@${inviterId}>`:"غير معروف"}\n`+
+        `**كود الدعوة:** ${tr?.inviteCode?`\`${tr.inviteCode}\``:"غير معروف"}`
+      )
+      .setThumbnail(member.user.displayAvatarURL())
+      .setTimestamp();
+
+    await ch.send({
+      embeds:[e],
+      allowedMentions:{users:inviterId?[inviterId]:[]}
+    }).catch(console.error);
+  }
+
+  delete db.inviteTracking[member.id];
+  save();
+  await cacheGuildInvites(member.guild);
+});
+
+client.on("messageCreate",async message=>{
+  if(message.author.bot||!message.guild)return;
+
+  // تسجيل نشاط الإداري وأوامره أثناء الدوام
+  if(canAttendance(message.member)){
+    recordAttendanceMessage(message);
+  }
+
+  const content=message.content.trim();
+
+  if(content==="السلام عليكم"){
+    return message.reply("وعليكم السلام ورحمة الله وبركاته 🤍").catch(()=>{});
+  }
+
+  if(content==="."){
+    return message.reply({
+      content:"مين العسل يلي ينقط 🍯 <@"+message.author.id+">",
+      allowedMentions:{users:[message.author.id]}
+    });
+  }
+
+  // الأمر الكتابي: ثريد @العضو
+  if(/^ثريد(?:\s|$)/u.test(content)){
+    if(!manager(message.member)){
+      return message.reply("الأمر هذا للإدارة العليا فقط.").catch(()=>{});
+    }
+
+    const target=message.mentions.members.first();
+    if(!target){
+      return message.reply("طريقة الاستخدام: `ثريد @العضو`").catch(()=>{});
+    }
+
+    try{
+      const thread=await createMemberThread(message.channel,target);
+      return message.reply(`تم إنشاء ثريد <#${thread.id}> بنجاح 🧵`);
+    }catch(err){
+      console.error("Thread creation error:",err);
+      return message.reply("ماقدرتش ننشئ الثريد. تأكد من صلاحيات البوت والروم.");
+    }
+  }
+
+  if(/^فصل(?:\s|$)/u.test(content)){
+    if(!manager(message.member)){
+      return message.reply("الأمر هذا للإدارة العليا فقط.").catch(()=>{});
+    }
+
+    const target=message.mentions.members.first();
+    if(!target){
+      return message.reply("طريقة الاستخدام: `فصل @العضو`").catch(()=>{});
+    }
+
+    return dismissMemberMessage(message,target).catch(err=>{
+      console.error(err);
+      message.reply("صار خطأ أثناء تنفيذ أمر الفصل.").catch(()=>{});
+    });
+  }
+
+  if(/^بلاك\s+ليست(?:\s|$)/u.test(content)){
+    if(!manager(message.member)){
+      return message.reply("الأمر هذا للإدارة العليا فقط.").catch(()=>{});
+    }
+
+    const target=message.mentions.members.first();
+    if(!target){
+      return message.reply("طريقة الاستخدام: `بلاك ليست @العضو`").catch(()=>{});
+    }
+
+    return blacklistMemberMessage(message,target).catch(err=>{
+      console.error(err);
+      message.reply("صار خطأ أثناء إضافة العضو للبلاك ليست.").catch(()=>{});
+    });
+  }
+
+  if(content.startsWith("تح اداري")){
+    if(!canWarn(message.member)){
+      return message.reply("الأمر هذا للرتب العليا الثلاث فقط.").catch(()=>{});
+    }
+
+    const target=message.mentions.members.first();
+    if(!target){
+      return message.reply("طريقة الاستخدام: `تح اداري @العضو سبب التحذير`").catch(()=>{});
+    }
+
+    const reason=content
+      .replace(/^تح اداري\s*/u,"")
+      .replace(/<@!?\d+>/g,"")
+      .trim();
+
+    if(!reason){
+      return message.reply("اكتب سبب التحذير بعد منشن العضو.").catch(()=>{});
+    }
+
+    return addAdminWarning({
+      guild:message.guild,
+      target,
+      moderator:message.member,
+      reason,
+      reply:p=>message.reply(p.content)
+    }).catch(err=>{
+      console.error(err);
+      message.reply("صار خطأ أثناء تنفيذ التحذير.").catch(()=>{});
+    });
+  }
+
+  if(content.startsWith("عرض اداري")){
+    if(!canWarn(message.member)){
+      return message.reply("الأمر هذا للرتب العليا الثلاث فقط.").catch(()=>{});
+    }
+
+    const target=message.mentions.members.first();
+    if(!target){
+      return message.reply("طريقة الاستخدام: `عرض اداري @العضو`").catch(()=>{});
+    }
+
+    const w=getWarnings(target.id);
+
+    if(!w.length){
+      return message.reply(`<@${target.id}> ما عندهش تحذيرات إدارية مسجلة.`).catch(()=>{});
+    }
+
+    return message.reply({
+      embeds:[warningEmbed(target,w)],
+      allowedMentions:{parse:[]}
+    }).catch(()=>{});
+  }
+
+  if(content.startsWith("مسح تح اداري")){
+    if(!canWarn(message.member)){
+      return message.reply("الأمر هذا للرتب العليا الثلاث فقط.").catch(()=>{});
+    }
+
+    const target=message.mentions.members.first();
+    if(!target){
+      return message.reply("طريقة الاستخدام: `مسح تح اداري @العضو`").catch(()=>{});
+    }
+
+    return clearAdminWarnings({
+      target,
+      reply:p=>message.reply(p.content)
+    }).catch(err=>{
+      console.error(err);
+      message.reply("صار خطأ أثناء مسح التحذيرات.").catch(()=>{});
+    });
+  }
+});
+
+client.once("clientReady",async()=>{
+  console.log("Moad-support online: "+client.user.tag);
+
+  for(const guild of client.guilds.cache.values()){
+    await cacheGuildInvites(guild);
+  }
+
+  // استعادة حالة الصوت للمسجلين قبل إعادة تشغيل البوت
+  for(const [userId,session] of Object.entries(db.attendance.sessions)){
+    const guild=client.guilds.cache.get(session.guildId);
+    const member=await guild?.members.fetch(userId).catch(()=>null);
+
+    if(member?.voice?.channelId){
+      session.voiceJoinedAt=Date.now();
+    }else{
+      session.voiceJoinedAt=null;
+    }
+  }
+
+  save();
+
+  ensureSuggestionPanel().catch(err=>
+    console.error("Suggestion panel startup error:",err)
+  );
+
+  ensureTiktokPanel().catch(err=>
+    console.error("Tiktok panel startup error:",err)
+  );
+
+  ensureAttendancePanel().catch(err=>
+    console.error("Attendance panel startup error:",err)
+  );
+
+  // تحديث نفس لوحة الحضور كل دقيقة
+  setInterval(()=>{
+    updateAttendancePanel().catch(err=>
+      console.error("Attendance refresh error:",err)
+    );
+  },60000);
+});
+
+client.on("error",err=>console.error("Discord Client Error:",err));
+process.on("unhandledRejection",reason=>
+  console.error("Unhandled Promise Rejection:",reason)
+);
+
+client.on("interactionCreate",async i=>{
+  try{
+    if(i.isChatInputCommand()){
+
+      // أمر السلاش /ثريد
+      if(i.commandName==="ثريد"){
+        if(!manager(i.member)){
+          return i.reply({content:"الأمر هذا للإدارة العليا فقط.",ephemeral:true});
+        }
+
+        await i.deferReply({ephemeral:true});
+
+        const user=i.options.getUser("member");
+        const target=await i.guild.members.fetch(user.id).catch(()=>null);
+
+        if(!target){
+          return i.editReply({content:"العضو غير موجود في السيرفر."});
+        }
+
+        try{
+          const thread=await createMemberThread(i.channel,target);
+          return i.editReply({content:`تم إنشاء ثريد <#${thread.id}> بنجاح 🧵`});
+        }catch(err){
+          console.error("Slash thread error:",err);
+          return i.editReply({content:"ماقدرتش ننشئ الثريد. تأكد من صلاحيات البوت والروم."});
+        }
+      }
+
+      if(["تح","عرض","مسح"].includes(i.commandName)){
+        if(!canWarn(i.member)){
+          return i.reply({content:"الأمر مخصص للرتب الإدارية العليا الثلاث فقط.",ephemeral:true});
+        }
+
+        await i.deferReply({ephemeral:true});
+
+        const user=i.options.getUser("member");
+        const target=await i.guild.members.fetch(user.id).catch(()=>null);
+
+        if(!target){
+          return i.editReply({content:"العضو غير موجود في السيرفر."});
+        }
+
+        if(i.commandName==="تح"&&i.options.getSubcommand()==="اداري"){
+          return addAdminWarning({
+            guild:i.guild,
+            target,
+            moderator:i.member,
+            reason:i.options.getString("reason"),
+            reply:p=>i.editReply(p)
+          });
+        }
+
+        if(i.commandName==="عرض"&&i.options.getSubcommand()==="اداري"){
+          const w=getWarnings(target.id);
+
+          return w.length
+            ?i.editReply({embeds:[warningEmbed(target,w)],allowedMentions:{users:[]}})
+            :i.editReply({content:`<@${target.id}> ما عندهش تحذيرات إدارية مسجلة.`});
+        }
+
+        if(
+          i.commandName==="مسح"&&
+          i.options.getSubcommandGroup()==="تح"&&
+          i.options.getSubcommand()==="اداري"
+        ){
+          return clearAdminWarnings({
+            target,
+            reply:p=>i.editReply(p)
+          });
+        }
+      }
+
+      if(!manager(i.member)){
+        return i.reply({content:"الأمر مخصص للإدارة أو لمديري السيرفر.",ephemeral:true});
+      }
+
+      if(i.commandName==="setup-panels"){
+        await i.deferReply({ephemeral:true});
+        await setup(i.guild,i.channelId);
+        return i.editReply({content:"تم إرسال اللوحات."});
+      }
+
+      if(i.commandName==="applications"){
+        await i.deferReply({ephemeral:true});
+
+        return i.editReply({
+          content:"التقديم الآن: "+(db.applicationsOpen?"مفتوح":"مغلق"),
+          components:[row(
+            btn(
+              "toggle_apps",
+              db.applicationsOpen?"إيقاف التقديم":"فتح التقديم",
+              db.applicationsOpen?ButtonStyle.Danger:ButtonStyle.Success,
+              "🔁"
+            )
+          )]
+        });
+      }
+
+      if(i.commandName==="فصل"||i.commandName==="بلاك-ليست"){
+        await i.deferReply({ephemeral:true});
+
+        const user=i.options.getUser("member");
+        const target=await i.guild.members.fetch(user.id).catch(()=>null);
+
+        if(!target){
+          return i.editReply({content:"العضو غير موجود في السيرفر."});
+        }
+
+        if(i.commandName==="فصل"){
+          const removable=target.roles.cache
+            .filter(r=>r.id!==i.guild.id&&!C.dismissalKeepRoles.includes(r.id)&&!r.managed)
+            .map(r=>r.id);
+
+          if(target.id===i.user.id){
+            return i.editReply({content:"ما تقدرش تفصل نفسك بهذا الأمر."});
+          }
+
+          if(target.id===i.guild.ownerId){
+            return i.editReply({content:"ما تقدرش تفصل مالك السيرفر."});
+          }
+
+          if(!removable.length){
+            return i.editReply({content:"العضو ما عندهش رتب قابلة للإزالة غير الرتب المستثناة."});
+          }
+
+          try{
+            await target.roles.remove(removable,"فصل عضو بأمر الإدارة");
+            await target.roles.add(C.blacklistRole,"إضافة رتبة البلاك ليست بعد الفصل");
+          }catch(err){
+            console.error(err);
+            return i.editReply({
+              content:"ماقدرتش ننحي الرتب. تأكد من Manage Roles وأن أعلى رتبة للبوت أعلى من رتبة العضو."
+            });
+          }
+
+          const kept=target.roles.cache
+            .filter(r=>C.dismissalKeepRoles.includes(r.id))
+            .map(r=>`<@&${r.id}>`);
+
+          return i.editReply({
+            content:
+              `تم فصل <@${target.id}> بنجاح.\n`+
+              `عدد الرتب التي تمت إزالتها: **${removable.length}**\n`+
+              `الرتب المستثناة الموجودة عنده: ${kept.length?kept.join("، "):"لا توجد"}`,
+            allowedMentions:{users:[]}
+          });
+        }
+
+        if(target.id===i.user.id){
+          return i.editReply({content:"ما تقدرش تضيف نفسك للقائمة السوداء."});
+        }
+
+        if(target.roles.cache.has(C.blacklistRole)){
+          return i.editReply({content:"العضو عنده رتبة البلاك ليست بالفعل."});
+        }
+
+        try{
+          await target.roles.add(C.blacklistRole,"إضافة عضو إلى القائمة السوداء");
+        }catch(err){
+          console.error(err);
+          return i.editReply({
+            content:"ماقدرتش نعطي العضو رتبة البلاك ليست. تأكد من Manage Roles وأن رتبة البوت أعلى من رتبة البلاك ليست."
+          });
+        }
+
+        return i.editReply({
+          content:`تمت إضافة <@${target.id}> إلى البلاك ليست بنجاح.`,
+          allowedMentions:{users:[]}
+        });
+      }
+    }
+
+    if(i.isButton()){
+      const id=i.customId;
+
+      // أزرار الحضور
+      if(id==="attendance_login")return attendanceLogin(i);
+      if(id==="attendance_logout")return attendanceLogout(i);
+
+      if(id==="suggestion_open")return i.showModal(suggestionModal());
+      if(id.startsWith("suggest_agree:"))return voteSuggestion(i,id.slice(14),"agree");
+      if(id.startsWith("suggest_disagree:"))return voteSuggestion(i,id.slice(17),"disagree");
+      if(id==="tiktok_apply")return i.showModal(tiktokModal());
+      if(id.startsWith("tiktok_accept:"))return decideTiktok(i,true,id.slice(14));
+      if(id.startsWith("tiktok_reject:"))return decideTiktok(i,false,id.slice(14));
+      if(id.startsWith("warn_fire:"))return warningDecision(i,"fire",id.slice(10));
+      if(id.startsWith("warn_cancel:"))return warningDecision(i,"cancel",id.slice(11));
+
+      if(id==="application_continue"){
+        const p=pendingAppAnswers.get(i.user.id);
+
+        if(!p||p.guildId!==i.guildId||Date.now()-p.createdAt>900000){
+          pendingAppAnswers.delete(i.user.id);
+          return i.reply({
+            content:"انتهت بيانات التقديم. اضغط تقديم إدارة وابدأ من جديد.",
+            ephemeral:true
+          });
+        }
+
+        return i.showModal(appTagModal());
+      }
+
+      if(id==="gender_girl"||id==="gender_man"){
+        await i.deferReply({ephemeral:true});
+
+        const m=await i.guild.members.fetch(i.user.id);
+        const selected=id==="gender_girl"?C.girlRole:C.manRole;
+        const opposite=id==="gender_girl"?C.manRole:C.girlRole;
+
+        if(m.roles.cache.has(selected)){
+          return i.editReply({content:"رتبتك مفعّلة بالفعل ❤️"});
+        }
+
+        try{
+          if(m.roles.cache.has(opposite)){
+            await m.roles.remove(opposite,"تغيير اختيار الرتبة");
+          }
+
+          await m.roles.add(selected,"اختيار رتبة من لوحة الرتب");
+          return i.editReply({content:"تم تفعيل رتبتك بنجاح ❤️"});
+        }catch(err){
+          console.error(err);
+          return i.editReply({
+            content:"ماقدرتش نعطيك الرتبة. تأكد أن البوت عنده Manage Roles ورتبته أعلى من رتب Girl وMAN."
+          });
+        }
+      }
+
+      if(id==="new_complaint"){
+        return i.showModal(modal("reason:complaint","شكوى على إداري",[
+          ["reason","سبب فتح التكت؟",TextInputStyle.Paragraph]
+        ]));
+      }
+
+      if(id==="new_support"){
+        return i.showModal(modal("reason:support","دعم فني",[
+          ["reason","سبب فتح التكت؟",TextInputStyle.Paragraph]
+        ]));
+      }
+
+      if(id==="new_admin"){
+        return i.showModal(modal("reason:admin","تكت إدارة",[
+          ["reason","سبب فتح التكت؟",TextInputStyle.Paragraph]
+        ]));
+      }
+
+      if(id==="apply"){
+        if(!db.applicationsOpen){
+          return i.reply({content:"التقديم مغلق حالياً.",ephemeral:true});
+        }
+        return i.showModal(appModal());
+      }
+
+      if(id==="toggle_apps"){
+        if(!manager(i.member)){
+          return i.reply({content:"للإدارة العليا فقط.",ephemeral:true});
+        }
+
+        db.applicationsOpen=!db.applicationsOpen;
+        save();
+
+        return i.update({
+          content:"التقديم الآن: "+(db.applicationsOpen?"مفتوح":"مغلق"),
+          components:[row(
+            btn(
+              "toggle_apps",
+              db.applicationsOpen?"إيقاف التقديم":"فتح التقديم",
+              db.applicationsOpen?ButtonStyle.Danger:ButtonStyle.Success,
+              "🔁"
+            )
+          )]
+        });
+      }
+
+      if(id.startsWith("accept:"))return decide(i,true,id.slice(7));
+      if(id.startsWith("reject:"))return decide(i,false,id.slice(7));
+
+      if(["claim","addperson","summon","close_ticket"].includes(id)){
+        return ticketAction(i,id);
+      }
+    }
+
+    if(i.isModalSubmit()){
+      if(i.customId==="suggestion_form")return submitSuggestion(i);
+      if(i.customId==="tiktok_application_form")return submitTiktokApp(i);
+
+      if(i.customId.startsWith("reason:")){
+        return createTicket(
+          i,
+          i.customId.split(":")[1],
+          i.fields.getTextInputValue("reason")
+        );
+      }
+
+      if(i.customId==="application_form")return submitApp(i);
+      if(i.customId==="application_tag_form")return submitAppTag(i);
+
+      if(i.customId==="add_member"){
+        const t=db.tickets[i.channelId];
+
+        if(!t||!staff(i.member)){
+          return i.reply({content:"غير مصرح لك.",ephemeral:true});
+        }
+
+        await i.deferReply({ephemeral:true});
+
+        const id=i.fields.getTextInputValue("member_id")
+          .replace(/[<@!>]/g,"")
+          .trim();
+
+        const m=await i.guild.members.fetch(id).catch(()=>null);
+
+        if(!m){
+          return i.editReply({content:"ID العضو غير صحيح."});
+        }
+
+        await i.channel.permissionOverwrites.edit(m.id,{
+          ViewChannel:true,
+          SendMessages:true,
+          ReadMessageHistory:true,
+          AttachFiles:true
+        });
+
+        return i.editReply({content:"تمت إضافة العضو للتكت."});
+      }
+    }
+  }catch(err){
+    console.error("Interaction error:",err);
+
+    const p={
+      content:"حدث خطأ. تأكد من صلاحيات البوت والرومات وترتيب الرتب.",
+      ephemeral:true
+    };
+
+    if(i.isRepliable()&&!i.replied&&!i.deferred){
+      await i.reply(p).catch(()=>{});
+    }else if(i.isRepliable()){
+      await i.followUp(p).catch(()=>{});
+    }
+  }
+});
+
+(async()=>{
+  const rest=new REST({version:"10"}).setToken(TOKEN);
+  await rest.put(Routes.applicationCommands(CLIENT_ID),{body:cmd});
+  await client.login(TOKEN);
+})().catch(e=>{
+  console.error(e);
+  process.exit(1);
+});
