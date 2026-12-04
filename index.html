@@ -101,7 +101,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 const SUPABASE_URL='https://zppvefjcgmfbwpmwoorx.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_jGHdf9GAnpSpeXiVpvVYEQ_AeJlGVRg';
-const BOT_API_URL='https://YOUR-BOT-HOST-DOMAIN'; // يُستبدل برابط استضافة البوت بعد تفعيله
+const BOT_API_URL='https://15bcp2lgtq.apps.bot-hosting.cloud'; // يُستبدل برابط استضافة البوت بعد تفعيله
 const sb=(SUPABASE_URL.startsWith('https://')&&!SUPABASE_URL.includes('YOUR_'))?createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
 const $=id=>document.getElementById(id);
 const fields=['normalTicketClaimRoles','adminTicketClaimRoles','warningCommandRoles','warningDecisionRoles','managers','staff','staffTicketRoles','applicationDecisionRoles','acceptedRole','tiktokDecisionRoles','tiktokAcceptedRole','attendanceRoles','warningRoles','dismissalKeepRoles','blacklistRole','ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','tiktokInbox','genderPanel','tiktokPanel','warningAnnouncement','joinLeaveLog'];
