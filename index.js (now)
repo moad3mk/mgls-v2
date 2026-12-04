@@ -424,8 +424,9 @@ async function attendanceLogout(i){
 
   return i.reply({
     content:
-      "🔴 تم تسجيل خروجك بنجاح.\n"+
-      `مدة دوامك: **${formatDuration(completed.durationMs)}**\n`+
+      `🔴 تم تسجيل خروج إداري <@${i.user.id}> بنجاح.\n\n`+
+      `📊 **إحصائياته:**\n`+
+      `مدة الدوام: **${formatDuration(completed.durationMs)}**\n`+
       `عدد رسائلك: **${completed.messageCount||0}**\n`+
       `نشاطك الصوتي: **${formatDuration(completed.finalVoiceMs)}**\n`+
       `التحذيرات التي تلقيتها: **${completed.warningCount||0}**\n`+
