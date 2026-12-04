@@ -2227,14 +2227,26 @@ function startDashboardApi(){
           ...events.flatMap(x=>[x.userId,x.targetId])
         ].filter(Boolean).map(String))];
         const memberNames={};
+        const admins=[];
         for(const guild of client.guilds.cache.values()){
+          const allMembers=await guild.members.fetch().catch(()=>null);
+          if(allMembers){
+            for(const member of allMembers.values()){
+              if(member.permissions.has(PermissionFlagsBits.Administrator)||hasAnyRole(member,C.attendanceRoles)){
+                const name=member.displayName||member.user.globalName||member.user.username;
+                admins.push({id:member.id,name});
+                memberNames[member.id]=name;
+              }
+            }
+          }
           await Promise.all(memberIds.map(async id=>{
+            if(memberNames[id])return;
             const member=await guild.members.fetch(id).catch(()=>null);
             if(member)memberNames[id]=member.displayName||member.user.globalName||member.user.username;
           }));
           break;
         }
-        res.writeHead(200);return res.end(JSON.stringify({sessions,completed,events,memberNames,serverTime:Date.now()}));
+        res.writeHead(200);return res.end(JSON.stringify({sessions,completed,events,memberNames,admins,serverTime:Date.now()}));
       }catch(error){console.error("Attendance stats API error:",error);res.writeHead(500);return res.end(JSON.stringify({error:"تعذر تحميل الإحصائيات."}));}
     }
     if(req.method!=="GET"||url.pathname!=="/api/channels"){
