@@ -19,6 +19,8 @@ const C = {
   managers:["1573647208329248891","1525782623941558373"],
   adminTicketClaimRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
   warningCommandRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
+  dismissalCommandRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
+  blacklistCommandRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
   warningDecisionRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
   warningRoles:["1576199874217771158","1576199926310768650","1576199964630061228"],
   warningAnnouncement:"1572379819792933025",
@@ -1858,6 +1860,13 @@ client.on("interactionCreate",async i=>{
         }
       }
 
+      if(i.commandName==="فصل"&&!i.memberPermissions?.has(PermissionFlagsBits.Administrator)&&!hasAnyRole(i.member,C.dismissalCommandRoles)){
+        return i.reply({content:"ما عندكش صلاحية استخدام أمر الفصل.",ephemeral:true});
+      }
+      if(i.commandName==="بلاك-ليست"&&!i.memberPermissions?.has(PermissionFlagsBits.Administrator)&&!hasAnyRole(i.member,C.blacklistCommandRoles)){
+        return i.reply({content:"ما عندكش صلاحية استخدام أمر البلاك ليست.",ephemeral:true});
+      }
+
       if(!manager(i.member)){
         return i.reply({content:"الأمر مخصص للإدارة أو لمديري السيرفر.",ephemeral:true});
       }
@@ -2139,6 +2148,8 @@ function applyDashboardConfig(config){
   const map={
     normalTicketClaimRoles:"normalTicketClaimRoles",adminTicketClaimRoles:"adminTicketClaimRoles",
     warningCommandRoles:"warningCommandRoles",warningDecisionRoles:"warningDecisionRoles",
+    dismissalCommandRoles:"dismissalCommandRoles",blacklistCommandRoles:"blacklistCommandRoles",
+    dismissalKeepRoles:"dismissalKeepRoles",
     managers:"managers",staff:"staff",applicationDecisionRoles:"applicationDecisionRoles",
     acceptedRole:"accepted",tiktokDecisionRoles:"tiktokDecisionRoles",tiktokAcceptedRole:"tiktokAcceptedRole",threadWriteRoles:"threadWriteRoles",
     attendanceRoles:"attendanceRoles",warningRoles:"warningRoles",dismissalKeepRoles:"dismissalKeepRoles",
