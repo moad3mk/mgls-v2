@@ -2219,7 +2219,7 @@ function startDashboardApi(){
       res.writeHead(500);return res.end(JSON.stringify({error:"حدث خطأ أثناء جلب رومات Discord."}));
     }
   });
-  const port=Number(process.env.PORT)||3000;
+  const port=Number(process.env.SERVER_PORT)||Number(process.env.PORT)||3000;
   server.listen(port,"0.0.0.0",()=>console.log("Dashboard API listening on port "+port));
   return server;
 }
