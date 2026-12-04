@@ -267,23 +267,37 @@ function attendanceEmbed(){
       value:"لا يوجد إداري مسجل الدخول حالياً."
     });
   }else{
-    let description="";
+    // Discord يسمح بحد أقصى 1024 حرفاً لقيمة كل حقل و6000 حرف لمجموع الـ Embed.
+    // نقسم بيانات الحضور إلى حقول صغيرة بدلاً من وضعها كلها في حقل واحد.
+    const chunks=[];
+    let current="";
     for(const [userId,session] of sessions){
       const part=getSessionDescription(session,userId);
-      if((description+"\n\n"+part).length>3900)break;
-      description+=(description?"\n\n":"")+part;
+      const block=(current?"\n\n":"")+part;
+      if((current+block).length>950){
+        if(current)chunks.push(current);
+        current=part.slice(0,950);
+      }else{
+        current+=block;
+      }
     }
+    if(current)chunks.push(current);
 
-    embed.addFields({
-      name:`🟢 الإداريون المسجلون حالياً (${sessions.length})`,
-      value:description||"لا توجد بيانات للعرض."
-    });
+    const visibleChunks=chunks.slice(0,5);
+    const fields=visibleChunks.map((value,index)=>({
+      name:`🟢 الإداريون المسجلون حالياً • ${index+1}/${visibleChunks.length}`,
+      value:value.slice(0,1024)
+    }));
+
+    if(chunks.length>5){
+      fields[4].value=fields[4].value.slice(0,850)+"\n\n⚠️ توجد بيانات إضافية لم تُعرض بسبب حدود ديسكورد.";
+    }
+    embed.addFields(fields);
   }
 
   embed.setFooter({text:"مجلس الشيوخ • نظام الحضور"});
   return embed;
 }
-
 function attendanceButtons(){
   return [
     row(
