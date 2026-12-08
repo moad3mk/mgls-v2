@@ -65,6 +65,16 @@ const DEFAULT_C = {
     "1572711139312140420",
     "1572711079555891250",
     "1576349155868020867"
+  ],
+  // الرتب المسموح لها بتسجيل الحضور والانصراف
+  attendanceRegisterRoles:[
+    "1572711098074013887",
+    "1573739553859313754",
+    "1573647208329248891",
+    "1525782623941558373",
+    "1572711139312140420",
+    "1572711079555891250",
+    "1576349155868020867"
   ]
 };
 
@@ -253,7 +263,7 @@ const getWarningRoleIds=()=>[C.warningRole1||C.warningRoles?.[0]||"",C.warningRo
 // صلاحية تسجيل الحضور
 const canAttendance=m=>
   Boolean(m?.permissions?.has(PermissionFlagsBits.Administrator)) ||
-  hasAnyRole(m,C.attendanceRoles);
+  hasAnyRole(m,C.attendanceRegisterRoles);
 
 const btn=(id,label,style,emoji)=>{
   const b=new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
@@ -292,7 +302,8 @@ const ROLE_CONFIG_OPTIONS=[
   ["clearWarningRoles","رتب مسح تح اداري"],
   ["threadCreateRole","رتبة أمر ثريد"],
   ["applicationDecisionRoles","رتب قبول ورفض تقديم الإدارة"],
-  ["tiktokDecisionRoles","رتب قبول ورفض تقديم تيك توك"]
+  ["tiktokDecisionRoles","رتب قبول ورفض تقديم تيك توك"],
+  ["attendanceRegisterRoles","رتب تسجيل الحضور والانصراف"]
 ];
 const CHANNEL_CONFIG_OPTIONS=[
   ["ticket","روم لوحة التكت العادي"],
@@ -520,6 +531,13 @@ async function attendanceLogin(i){
 }
 
 async function attendanceLogout(i){
+  if(!canAttendance(i.member)){
+    return i.reply({
+      content:"ما عندكش صلاحية تسجيل الحضور والانصراف.",
+      ephemeral:true
+    });
+  }
+
   const session=db.attendance.sessions[i.user.id];
 
   if(!session){
@@ -2393,7 +2411,7 @@ function applyDashboardConfig(config){
     applicationResults:"applicationResults",tiktokResults:"tiktokResults",
     acceptedRole:"accepted",tiktokDecisionRoles:"tiktokDecisionRoles",tiktokAcceptedRole:"tiktokAcceptedRole",threadWriteRoles:"threadWriteRoles",
     threadChannel:"threadChannel",threadCreateRole:"threadCreateRole",
-    attendanceRoles:"attendanceRoles",warningRoles:"warningRoles",dismissalKeepRoles:"dismissalKeepRoles",
+    attendanceRoles:"attendanceRoles",attendanceRegisterRoles:"attendanceRegisterRoles",warningRoles:"warningRoles",dismissalKeepRoles:"dismissalKeepRoles",
     blacklistRole:"blacklistRole",ticket:"ticket",apps:"apps",applicationsInbox:"applicationsInbox",
     adminTicket:"adminTicket",attendanceChannel:"attendanceChannel",suggestions:"suggestions",
     tiktokInbox:"tiktokInbox",genderPanel:"genderPanel",tiktokPanel:"tiktokPanel",
