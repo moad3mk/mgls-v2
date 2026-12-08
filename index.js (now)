@@ -167,6 +167,14 @@ const C = new Proxy(DEFAULT_C,{
   }
 });
 
+async function fetchGuildTextChannel(guild,channelId){
+  const id=typeof channelId==="string"?channelId.trim():String(channelId||"").trim();
+  if(!guild||!id)return null;
+  const channel=await guild.channels.fetch(id).catch(()=>null);
+  if(!channel||typeof channel.isTextBased!=="function"||!channel.isTextBased()||channel.guildId!==guild.id)return null;
+  return channel;
+}
+
 const client=new Client({intents:[
   GatewayIntentBits.Guilds,
   GatewayIntentBits.GuildMembers,
@@ -426,12 +434,8 @@ async function updateAttendancePanel(){
 
 async function ensureAttendancePanel(){
   try{
-    const ch=await client.channels.fetch(C.attendanceChannel).catch(()=>null);
-
-    if(!ch?.isTextBased()){
-      console.error("Attendance channel is invalid:",C.attendanceChannel);
-      return;
-    }
+    const ch=await fetchGuildTextChannel(client.guilds.cache.get(guildContext.getStore()),C.attendanceChannel);
+    if(!ch)return;
 
     if(db.attendancePanelMessageId){
       const old=await ch.messages.fetch(db.attendancePanelMessageId).catch(()=>null);
@@ -663,11 +667,9 @@ async function sendSuggestionPanel(channel){
 }
 
 async function ensureSuggestionPanel(){
-  const ch=await client.channels.fetch(C.suggestions).catch(()=>null);
-  if(!ch?.isTextBased()){
-    console.error("Suggestion channel not found:",C.suggestions);
-    return;
-  }
+  const guild=client.guilds.cache.get(guildContext.getStore());
+  const ch=await fetchGuildTextChannel(guild,C.suggestions);
+  if(!ch)return;
 
   if(db.suggestionPanelMessageId&&await ch.messages.fetch(db.suggestionPanelMessageId).catch(()=>null))return;
   await sendSuggestionPanel(ch);
@@ -696,11 +698,9 @@ async function sendTiktokPanel(channel){
 }
 
 async function ensureTiktokPanel(){
-  const ch=await client.channels.fetch(C.tiktokPanel).catch(()=>null);
-  if(!ch?.isTextBased()||!guildContext.getStore()||ch.guildId!==guildContext.getStore()){
-    console.error("Tiktok panel channel not found in this server:",C.tiktokPanel);
-    return;
-  }
+  const guild=client.guilds.cache.get(guildContext.getStore());
+  const ch=await fetchGuildTextChannel(guild,C.tiktokPanel);
+  if(!ch)return;
 
   const settings=getGuildSettings(ch.guildId);
   if(settings?.tiktokPanelMessageId&&await ch.messages.fetch(settings.tiktokPanelMessageId).catch(()=>null))return;
@@ -727,8 +727,8 @@ async function submitSuggestion(i){
     });
   }
 
-  const ch=await i.guild.channels.fetch(C.suggestions).catch(()=>null);
-  if(!ch?.isTextBased())return i.editReply({content:"روم الاقتراحات غير موجود أو غير صالح."});
+  const ch=await fetchGuildTextChannel(i.guild,C.suggestions);
+  if(!ch)return i.editReply({content:"روم الاقتراحات مش محدد أو غير صالح في هذا السيرفر. خلي الإدارة تحدده من لوحة الإعدادات."});
 
   const content=i.fields.getTextInputValue("suggestion_text").trim();
   if(!content)return i.editReply({content:"اكتب اقتراحك أولاً."});
@@ -819,9 +819,9 @@ function tiktokModal(){
 async function submitTiktokApp(i){
   await i.deferReply({ephemeral:true});
 
-  const ch=await i.guild.channels.fetch(C.tiktokInbox).catch(()=>null);
-  if(!ch?.isTextBased()||ch.guildId!==i.guildId){
-    return i.editReply({content:"روم استلام تقديمات التيك توك غير موجود أو غير صالح."});
+  const ch=await fetchGuildTextChannel(i.guild,C.tiktokInbox);
+  if(!ch){
+    return i.editReply({content:"روم استلام تقديمات التيك توك مش محدد أو غير صالح في هذا السيرفر. خلي الإدارة تحدده من لوحة إعدادات الإدارة."});
   }
 
   const answers=[
