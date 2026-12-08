@@ -236,6 +236,7 @@ const ROLE_CONFIG_OPTIONS=[
 const CHANNEL_CONFIG_OPTIONS=[
   ["ticket","روم لوحة التكت العادي"],
   ["adminTicket","روم لوحة تكت الإدارة"],
+  ["threadChannel","الروم المسموح فيه إنشاء الثريد"],
   ["apps","روم لوحة تقديم الإدارة"],
   ["tiktokPanel","روم لوحة تقديم تيك توك"],
   ["applicationsInbox","روم استلام تقديمات الإدارة"],
