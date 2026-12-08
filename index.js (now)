@@ -1877,11 +1877,23 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
 
       if(i.commandName==="إعدادات-الإدارة"){
         if(!manager(i.member))return i.reply({content:"لوحة الإعدادات مخصصة للإدارة العليا فقط.",ephemeral:true});
-        const channel=i.options.getChannel("channel");
-        if(!channel||channel.guildId!==i.guildId)return i.reply({content:"اختار روم نصي من نفس السيرفر.",ephemeral:true});
+        const selected=i.options.getChannel("channel");
+        if(!selected||selected.guildId!==i.guildId)return i.reply({content:"اختار روم نصي من نفس السيرفر.",ephemeral:true});
         await i.deferReply({ephemeral:true});
-        const message=await sendConfigPanel(i.guild,channel);
-        return i.editReply({content:"تم إرسال لوحة الإعدادات في "+channel+".\n"+message.url});
+
+        // نعيد جلب الروم من السيرفر نفسه للتأكد من صحة الـ ID قبل الإرسال.
+        const channel=await i.guild.channels.fetch(selected.id).catch(()=>null);
+        if(!channel||channel.guildId!==i.guildId||!channel.isTextBased()){
+          return i.editReply({content:"الروم اللي اخترته مش موجود أو البوت ما يقدرش يوصل له. اختار الروم من جديد من نفس السيرفر.\nID الروم: "+selected.id});
+        }
+
+        try{
+          const message=await sendConfigPanel(i.guild,channel);
+          return i.editReply({content:"تم إرسال لوحة الإعدادات في "+channel+".\n"+message.url});
+        }catch(err){
+          console.error("Config panel send failed:",{guildId:i.guildId,channelId:channel.id,code:err.code,status:err.status,message:err.message});
+          return i.editReply({content:"فشل إرسال اللوحة إلى الروم المحدد.\nID الروم: "+channel.id+"\nالسبب: "+(err.message||"خطأ غير معروف")});
+        }
       }
 
       // أمر السلاش /ثريد: الإدارة العليا أو الرتبة المحددة من اللوحة داخل الروم المحدد
