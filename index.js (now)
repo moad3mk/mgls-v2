@@ -87,16 +87,53 @@ db.attendancePanelMessageId ||= null;
 db.attendance.events ||= [];
 
 function save(){
-  fs.writeFileSync(FILE,JSON.stringify(db,null,2));
+  fs.writeFileSync(FILE,JSON.stringify(rawDb,null,2));
 }
 
 const { AsyncLocalStorage } = require("node:async_hooks");
 const guildContext = new AsyncLocalStorage();
 
+const LEGACY_GUILD_ID=String(process.env.GUILD_ID||"1355351573861236736");
+const GUILD_DATA_KEYS=["tickets","votes","entries","contests","globalVotes","adminWarnings","warningDecisions","suggestions","suggestionCooldowns","tiktokApplications","inviteTracking","attendance","attendancePanelMessageId","suggestionPanelMessageId","tiktokPanelMessageId","tiktokApplicationsOpen","controlSettings","applicationsOpen"];
+db.guildData ||= {};
+db.guildSettings ||= {};
+db.guildData[LEGACY_GUILD_ID] ||= {};
+for(const key of GUILD_DATA_KEYS){
+  if(db[key]!==undefined&&db.guildData[LEGACY_GUILD_ID][key]===undefined)db.guildData[LEGACY_GUILD_ID][key]=db[key];
+  delete db[key];
+}
+db.guildSettings[LEGACY_GUILD_ID] ||= {config:{...DEFAULT_C},applicationsOpen:true,tiktokApplicationsOpen:true};
+db.guildSettings[LEGACY_GUILD_ID].config ||= {...DEFAULT_C};
+
+const rawDb=db;
+db=new Proxy(rawDb,{
+  get(target,key){
+    const guildId=guildContext.getStore();
+    if(guildId&&GUILD_DATA_KEYS.includes(String(key))){
+      const data=target.guildData[guildId] ||= {};
+      if(data[key]===undefined){
+        if(key==="attendance")data[key]={sessions:{},completed:[],events:[]};
+        else if(["tickets","votes","entries","contests","globalVotes","adminWarnings","warningDecisions","suggestions","suggestionCooldowns","tiktokApplications","inviteTracking","controlSettings"].includes(String(key)))data[key]={};
+        else if(key==="tiktokApplicationsOpen"||key==="applicationsOpen")data[key]=true;
+        else data[key]=null;
+      }
+      return data[key];
+    }
+    return target[key];
+  },
+  set(target,key,value){
+    const guildId=guildContext.getStore();
+    if(guildId&&GUILD_DATA_KEYS.includes(String(key))){(target.guildData[guildId] ||= {})[key]=value;return true;}
+    target[key]=value;return true;
+  }
+});
+
 function getGuildSettings(guildId=guildContext.getStore()){
   if(!guildId)return null;
-  db.guildSettings ||= {};
-  return db.guildSettings[guildId] ||= {config:{},applicationsOpen:true,tiktokApplicationsOpen:true};
+  rawDb.guildSettings ||= {};
+  const settings=rawDb.guildSettings[guildId] ||= {config:{},applicationsOpen:true,tiktokApplicationsOpen:true};
+  settings.config ||= {};
+  return settings;
 }
 function isApplicationsOpen(guildId=guildContext.getStore()){
   return getGuildSettings(guildId)?.applicationsOpen !== false;
@@ -116,7 +153,10 @@ function setTiktokApplicationsOpen(value,guildId=guildContext.getStore()){
 const C = new Proxy(DEFAULT_C,{
   get(target,key){
     const settings=getGuildSettings();
-    if(settings?.config && Object.prototype.hasOwnProperty.call(settings.config,key))return settings.config[key];
+    if(settings){
+      if(Object.prototype.hasOwnProperty.call(settings.config,key))return settings.config[key];
+      return Array.isArray(target[key])?[]:(typeof target[key]==="string"?"":target[key]);
+    }
     return target[key];
   },
   set(target,key,value){
@@ -540,7 +580,7 @@ function recordAttendanceMessage(message){
 }
 
 // احتساب النشاط الصوتي أثناء تسجيل الدخول
-client.on("voiceStateUpdate",(oldState,newState)=>{
+client.on("voiceStateUpdate",(oldState,newState)=>guildContext.run(newState.guild.id,()=>{
   const userId=newState.id||oldState.id;
   const session=db.attendance.sessions[userId];
   if(!session)return;
@@ -564,7 +604,7 @@ client.on("voiceStateUpdate",(oldState,newState)=>{
   }
 
   save();
-});
+}));
 
 // إنشاء ثريد باسم العضو
 async function createMemberThread(channel,member){
@@ -1594,7 +1634,7 @@ async function warningDecision(i,action,key){
   });
 }
 
-client.on("guildMemberAdd",async member=>{
+client.on("guildMemberAdd",member=>guildContext.run(member.guild.id,async()=>{
   let inviterId=null,inviteCode=null;
 
   try{
@@ -1642,9 +1682,9 @@ client.on("guildMemberAdd",async member=>{
     embeds:[e],
     allowedMentions:{users:[member.id,...(inviterId?[inviterId]:[])]}
   }).catch(console.error);
-});
+}));
 
-client.on("guildMemberRemove",async member=>{
+client.on("guildMemberRemove",member=>guildContext.run(member.guild.id,async()=>{
   const tr=db.inviteTracking?.[member.id]||null;
   const inviterId=tr?.inviterId||null;
   const ch=await member.guild.channels.fetch(C.joinLeaveLog).catch(()=>null);
@@ -1672,7 +1712,7 @@ client.on("guildMemberRemove",async member=>{
   delete db.inviteTracking[member.id];
   save();
   await cacheGuildInvites(member.guild);
-});
+}));
 
 client.on("messageCreate",message=>guildContext.run(message.guild?.id||null,async()=>{
   if(message.author.bot||!message.guild)return;
@@ -1823,47 +1863,25 @@ client.on("messageCreate",message=>guildContext.run(message.guild?.id||null,asyn
 client.once("clientReady",async()=>{
   console.log("Moad-support online: "+client.user.tag);
   startDashboardApi();
-  loadDashboardSettings().then(()=>{applySavedControlSettings();console.log("Dashboard settings loaded from Supabase and local control settings");}).catch(err=>console.error("Dashboard settings load error:",err.message));
+  loadDashboardSettings().then(()=>guildContext.run(LEGACY_GUILD_ID,()=>{
+    applySavedControlSettings();
+    console.log("Dashboard settings loaded for primary server");
+  })).catch(err=>console.error("Dashboard settings load error:",err.message));
   setInterval(()=>loadDashboardSettings().catch(err=>console.error("Dashboard settings sync error:",err.message)),15000);
-
   for(const guild of client.guilds.cache.values()){
     await cacheGuildInvites(guild);
-  }
-
-  // استعادة حالة الصوت للمسجلين قبل إعادة تشغيل البوت
-  for(const [userId,session] of Object.entries(db.attendance.sessions)){
-    const guild=client.guilds.cache.get(session.guildId);
-    const member=await guild?.members.fetch(userId).catch(()=>null);
-
-    if(member?.voice?.channelId){
-      session.voiceJoinedAt=Date.now();
-    }else{
-      session.voiceJoinedAt=null;
-    }
-  }
-
-  save();
-
-  ensureSuggestionPanel().catch(err=>
-    console.error("Suggestion panel startup error:",err)
-  );
-
-  for(const guild of client.guilds.cache.values()){
     await guildContext.run(guild.id,async()=>{
+      for(const [userId,session] of Object.entries(db.attendance.sessions||{})){
+        const member=await guild.members.fetch(userId).catch(()=>null);
+        session.voiceJoinedAt=member?.voice?.channelId?Date.now():null;
+      }
+      await ensureSuggestionPanel().catch(err=>console.error("Suggestion panel startup error in "+guild.name+":",err));
       await ensureTiktokPanel().catch(err=>console.error("Tiktok panel startup error in "+guild.name+":",err));
+      await ensureAttendancePanel().catch(err=>console.error("Attendance panel startup error in "+guild.name+":",err));
+      setInterval(()=>guildContext.run(guild.id,()=>updateAttendancePanel().catch(err=>console.error("Attendance refresh error in "+guild.name+":",err))),60000);
     });
   }
-
-  ensureAttendancePanel().catch(err=>
-    console.error("Attendance panel startup error:",err)
-  );
-
-  // تحديث نفس لوحة الحضور كل دقيقة
-  setInterval(()=>{
-    updateAttendancePanel().catch(err=>
-      console.error("Attendance refresh error:",err)
-    );
-  },60000);
+  save();
 });
 
 client.on("error",err=>console.error("Discord Client Error:",err));
@@ -2398,7 +2416,7 @@ async function loadDashboardSettings(){
   });
   if(!response.ok)throw new Error("Supabase settings fetch failed: "+response.status+" "+(await response.text()).slice(0,300));
   const rows=await response.json();
-  if(rows[0]?.config)applyDashboardConfig(rows[0].config);
+  if(rows[0]?.config)await guildContext.run(LEGACY_GUILD_ID,()=>applyDashboardConfig(rows[0].config));
   return true;
 }
 
@@ -2466,9 +2484,15 @@ function startDashboardApi(){
         const token=(req.headers.authorization||"").replace(/^Bearer\s+/i,"").trim();
         if(!token){res.writeHead(401);return res.end(JSON.stringify({error:"سجّل الدخول أولاً."}));}
         if(!await verifyStatsAccess(token)){res.writeHead(403);return res.end(JSON.stringify({error:"حسابك غير مخوّل لمشاهدة الإحصائيات."}));}
-        const sessions=Object.values(db.attendance.sessions||{});
-        const completed=db.attendance.completed||[];
-        const events=db.attendance.events||[];
+        const isolatedStats=await guildContext.run(LEGACY_GUILD_ID,()=>({
+          sessions:Object.values(db.attendance.sessions||{}),
+          completed:db.attendance.completed||[],
+          events:db.attendance.events||[],
+          attendanceRoles:[...C.attendanceRoles]
+        }));
+        const sessions=isolatedStats.sessions;
+        const completed=isolatedStats.completed;
+        const events=isolatedStats.events;
         const memberIds=[...new Set([
           ...sessions.map(x=>x.userId),
           ...completed.map(x=>x.userId),
@@ -2480,7 +2504,7 @@ function startDashboardApi(){
           const allMembers=await guild.members.fetch().catch(()=>null);
           if(allMembers){
             for(const member of allMembers.values()){
-              if(member.permissions.has(PermissionFlagsBits.Administrator)||hasAnyRole(member,C.attendanceRoles)){
+              if(member.permissions.has(PermissionFlagsBits.Administrator)||hasAnyRole(member,isolatedStats.attendanceRoles)){
                 const name=member.displayName||member.user.globalName||member.user.username;
                 admins.push({id:member.id,name});
                 memberNames[member.id]=name;
