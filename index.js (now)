@@ -5,7 +5,8 @@ const http = require("node:http");
 const {
   Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder,
   ChannelType, PermissionFlagsBits, EmbedBuilder, ActionRowBuilder,
-  ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle
+  ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle,
+  StringSelectMenuBuilder, RoleSelectMenuBuilder, ChannelSelectMenuBuilder
 } = require("discord.js");
 
 const { DISCORD_TOKEN: TOKEN, CLIENT_ID } = process.env;
@@ -14,13 +15,17 @@ if (!TOKEN || !CLIENT_ID) throw new Error("Set DISCORD_TOKEN and CLIENT_ID in en
 const C = {
   ticket:"1572379773789802516", apps:"1572379768522014770",
   applicationsInbox:"1572379769780314123", adminTicket:"1576015693927686185",
+  applicationResults:"", tiktokResults:"",
   staff:["1572711098074013887"], accepted:["1573739553859313754"],
   normalTicketClaimRoles:["1573739553859313754"],
   managers:["1573647208329248891","1525782623941558373"],
   adminTicketClaimRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
   warningCommandRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
-  dismissalCommandRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
+  dismissalCommandRoles:["1572711139312140420","1572711079555891250","1525782623941551555"],
   blacklistCommandRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
+  clearWarningCommandRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
+  viewWarningCommandRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
+  applicationDecisionRoles:["1573647208329248891","1525782623941558373"],
   warningDecisionRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
   warningRoles:["1576199874217771158","1576199926310768650","1576199964630061228"],
   warningAnnouncement:"1572379819792933025",
@@ -59,7 +64,7 @@ const C = {
 };
 
 const FILE="./data.json";
-let db={applicationsOpen:true,tickets:{},votes:{},entries:{}};
+let db={applicationsOpen:true,tiktokApplicationsOpen:true,tickets:{},votes:{},entries:{},controlSettings:{}};
 try { db={...db,...JSON.parse(fs.readFileSync(FILE,"utf8"))}; } catch {}
 
 for (const key of [
@@ -70,6 +75,8 @@ for (const key of [
 
 db.suggestionPanelMessageId ||= null;
 db.tiktokPanelMessageId ||= null;
+db.tiktokApplicationsOpen = db.tiktokApplicationsOpen !== false;
+db.controlSettings ||= {};
 
 // بيانات الحضور
 db.attendance ||= {};
@@ -116,6 +123,7 @@ client.on("inviteDelete",invite=>inviteUses.get(invite.guild.id)?.delete(invite.
 const cmd=[
   new SlashCommandBuilder().setName("setup-panels").setDescription("إرسال لوحات التكت والتقديم"),
   new SlashCommandBuilder().setName("applications").setDescription("التحكم في فتح وإيقاف تقديم الإدارة"),
+  new SlashCommandBuilder().setName("إعدادات-الإدارة").setDescription("إرسال لوحة إعدادات الرتب والقنوات والتقديم").addChannelOption(o=>o.setName("channel").setDescription("الروم الذي تُرسل فيه لوحة الإعدادات").addChannelTypes(ChannelType.GuildText,ChannelType.GuildAnnouncement).setRequired(true)),
 
   new SlashCommandBuilder()
     .setName("ثريد")
@@ -145,6 +153,8 @@ const canCreateThread=(member,channelId)=>{
   return Boolean(selectedChannel&&selectedRole&&String(channelId)===selectedChannel&&member?.roles?.cache?.has(selectedRole));
 };
 const canWarn=m=>hasAnyRole(m,C.warningCommandRoles);
+const canClearWarnings=m=>hasAnyRole(m,C.clearWarningCommandRoles);
+const canViewWarnings=m=>hasAnyRole(m,C.viewWarningCommandRoles);
 const canDecideWarning=m=>hasAnyRole(m,C.warningDecisionRoles);
 
 // صلاحية تسجيل الحضور
@@ -173,6 +183,72 @@ function modal(id,title,fields){
     ));
   }
   return m;
+}
+
+const ROLE_CONFIG_OPTIONS=[
+  ["dismissalCommandRoles","رتب أمر فصل"],
+  ["blacklistCommandRoles","رتب أمر بلاك ليست"],
+  ["warningCommandRoles","رتب أمر تحذير إداري"],
+  ["clearWarningCommandRoles","رتب أمر مسح تحذيرات إداري"],
+  ["viewWarningCommandRoles","رتب أمر عرض إداري"],
+  ["threadCreateRole","رتبة أمر ثريد"],
+  ["applicationDecisionRoles","رتب قبول ورفض تقديم الإدارة"],
+  ["tiktokDecisionRoles","رتب قبول ورفض تقديم تيك توك"]
+];
+const CHANNEL_CONFIG_OPTIONS=[
+  ["ticket","روم لوحة التكت العادي"],
+  ["adminTicket","روم لوحة تكت الإدارة"],
+  ["apps","روم لوحة تقديم الإدارة"],
+  ["tiktokPanel","روم لوحة تقديم تيك توك"],
+  ["applicationsInbox","روم استلام تقديمات الإدارة"],
+  ["tiktokInbox","روم استلام تقديمات تيك توك"],
+  ["applicationResults","روم نتائج تقديم الإدارة"],
+  ["tiktokResults","روم نتائج تقديم تيك توك"]
+];
+
+function configPanelRows(roleKey="dismissalCommandRoles",channelKey="ticket"){
+  const roleMenu=new RoleSelectMenuBuilder()
+    .setCustomId("cfg_roles:"+roleKey)
+    .setPlaceholder("اختر الرتب للإعداد المحدد بالأعلى")
+    .setMinValues(0)
+    .setMaxValues(roleKey==="threadCreateRole"?1:25);
+  const channelMenu=new ChannelSelectMenuBuilder()
+    .setCustomId("cfg_channel:"+channelKey)
+    .setPlaceholder("اختر الروم للإعداد المحدد بالأعلى")
+    .setMinValues(1).setMaxValues(1)
+    .setChannelTypes(ChannelType.GuildText,ChannelType.GuildAnnouncement);
+  const roleCategory=new StringSelectMenuBuilder()
+    .setCustomId("cfg_role_category").setPlaceholder("1) اختار الصلاحية التي تبي تحدد رتبها")
+    .addOptions(ROLE_CONFIG_OPTIONS.map(([value,label])=>({label,value})));
+  const channelCategory=new StringSelectMenuBuilder()
+    .setCustomId("cfg_channel_category").setPlaceholder("2) اختار نوع الروم الذي تبي تحدده")
+    .addOptions(CHANNEL_CONFIG_OPTIONS.map(([value,label])=>({label,value})));
+  return [
+    new ActionRowBuilder().addComponents(roleCategory),
+    new ActionRowBuilder().addComponents(roleMenu),
+    new ActionRowBuilder().addComponents(channelCategory),
+    new ActionRowBuilder().addComponents(channelMenu),
+    new ActionRowBuilder().addComponents(
+      btn("cfg_toggle_admin",db.applicationsOpen?"إغلاق تقديم الإدارة":"فتح تقديم الإدارة",db.applicationsOpen?ButtonStyle.Danger:ButtonStyle.Success,"📝"),
+      btn("cfg_toggle_tiktok",db.tiktokApplicationsOpen?"إغلاق تقديم تيك توك":"فتح تقديم تيك توك",db.tiktokApplicationsOpen?ButtonStyle.Danger:ButtonStyle.Success,"📱"),
+      btn("cfg_refresh","تحديث اللوحة",ButtonStyle.Secondary,"🔄")
+    )
+  ];
+}
+function configPanelEmbed(){
+  const roleLines=ROLE_CONFIG_OPTIONS.map(([key,label])=>{
+    const ids=key==="threadCreateRole"?(C[key]?[C[key]]:[]):(C[key]||[]);
+    return "**"+label+":** "+(ids.length?ids.map(id=>"<@&"+id+">").join("، "):"غير محدد");
+  });
+  const channelLines=CHANNEL_CONFIG_OPTIONS.map(([key,label])=>
+    "**"+label+":** "+(C[key]?"<#"+C[key]+">":"غير محدد")
+  );
+  return new EmbedBuilder().setColor(0x7c3aed).setTitle("⚙️ لوحة إعدادات مجلس الشيوخ")
+    .setDescription("**الصلاحيات**\n"+roleLines.join("\n")+"\n\n**القنوات**\n"+channelLines.join("\n")+"\n\n**حالة التقديم**\nتقديم الإدارة: "+(db.applicationsOpen?"🟢 مفتوح":"🔴 مغلق")+"\nتقديم تيك توك: "+(db.tiktokApplicationsOpen?"🟢 مفتوح":"🔴 مغلق"))
+    .setFooter({text:"اختار نوع الإعداد ثم حدّد الرتب أو الروم من القوائم"}).setTimestamp();
+}
+async function sendConfigPanel(guild,channel){
+  return channel.send({embeds:[configPanelEmbed()],components:configPanelRows()});
 }
 
 async function panel(guild,cid,fallback,title,desc,buttons){
@@ -763,6 +839,12 @@ async function decideTiktok(i,yes,aid){
     console.error("Tiktok DM:",err);
   }
 
+  const resultChannel=C.tiktokResults?await i.guild.channels.fetch(C.tiktokResults).catch(()=>null):null;
+  if(resultChannel?.isTextBased())await resultChannel.send({
+    embeds:[new EmbedBuilder().setColor(yes?0x22c55e:0xef4444).setTitle(yes?"✅ نتيجة تقديم تيك توك: قبول":"❌ نتيجة تقديم تيك توك: رفض")
+      .setDescription("المتقدم: <@"+app.userId+">\\nالقرار بواسطة: <@"+i.user.id+">").setTimestamp()],
+    allowedMentions:{parse:[]}
+  }).catch(console.error);
   return i.followUp({
     content:yes?"تم قبول تقديم التيك توك وإعطاء العضو رتبة تيك توك فقط.":"تم رفض تقديم التيك توك.",
     ephemeral:true
@@ -1040,6 +1122,12 @@ async function decide(i,yes,id){
     )]
   });
 
+  const resultChannel=C.applicationResults?await i.guild.channels.fetch(C.applicationResults).catch(()=>null):null;
+  if(resultChannel?.isTextBased())await resultChannel.send({
+    embeds:[new EmbedBuilder().setColor(yes?0x22c55e:0xef4444).setTitle(yes?"✅ نتيجة تقديم إدارة: قبول":"❌ نتيجة تقديم إدارة: رفض")
+      .setDescription("المتقدم: <@"+id+">\\nالقرار بواسطة: <@"+i.user.id+">").setTimestamp()],
+    allowedMentions:{parse:[]}
+  }).catch(console.error);
   return i.followUp({
     content:yes?"تم قبول العضو وإعطاؤه الرتبتين.":"تم رفض التقديم.",
     ephemeral:true
@@ -1585,7 +1673,7 @@ client.on("messageCreate",async message=>{
   }
 
   if(/^فصل(?:\s|$)/u.test(content)){
-    if(!manager(message.member)){
+    if(!hasAnyRole(message.member,C.dismissalCommandRoles)&&!message.member.permissions.has(PermissionFlagsBits.Administrator)){
       return message.reply("الأمر هذا للإدارة العليا فقط.").catch(()=>{});
     }
 
@@ -1601,7 +1689,7 @@ client.on("messageCreate",async message=>{
   }
 
   if(/^بلاك\s+ليست(?:\s|$)/u.test(content)){
-    if(!manager(message.member)){
+    if(!hasAnyRole(message.member,C.blacklistCommandRoles)&&!message.member.permissions.has(PermissionFlagsBits.Administrator)){
       return message.reply("الأمر هذا للإدارة العليا فقط.").catch(()=>{});
     }
 
@@ -1648,7 +1736,7 @@ client.on("messageCreate",async message=>{
   }
 
   if(content.startsWith("عرض اداري")){
-    if(!canWarn(message.member)){
+    if(!canViewWarnings(message.member)){
       return message.reply("الأمر هذا للرتب العليا الثلاث فقط.").catch(()=>{});
     }
 
@@ -1670,7 +1758,7 @@ client.on("messageCreate",async message=>{
   }
 
   if(content.startsWith("مسح تح اداري")){
-    if(!canWarn(message.member)){
+    if(!canClearWarnings(message.member)){
       return message.reply("الأمر هذا للرتب العليا الثلاث فقط.").catch(()=>{});
     }
 
@@ -1692,7 +1780,7 @@ client.on("messageCreate",async message=>{
 client.once("clientReady",async()=>{
   console.log("Moad-support online: "+client.user.tag);
   startDashboardApi();
-  loadDashboardSettings().then(()=>console.log("Dashboard settings loaded from Supabase")).catch(err=>console.error("Dashboard settings load error:",err.message));
+  loadDashboardSettings().then(()=>{applySavedControlSettings();console.log("Dashboard settings loaded from Supabase and local control settings");}).catch(err=>console.error("Dashboard settings load error:",err.message));
   setInterval(()=>loadDashboardSettings().catch(err=>console.error("Dashboard settings sync error:",err.message)),15000);
 
   for(const guild of client.guilds.cache.values()){
@@ -1742,6 +1830,15 @@ client.on("interactionCreate",async i=>{
   try{
     if(i.isChatInputCommand()){
 
+      if(i.commandName==="إعدادات-الإدارة"){
+        if(!manager(i.member))return i.reply({content:"لوحة الإعدادات مخصصة للإدارة العليا فقط.",ephemeral:true});
+        const channel=i.options.getChannel("channel");
+        if(!channel||channel.guildId!==i.guildId)return i.reply({content:"اختار روم نصي من نفس السيرفر.",ephemeral:true});
+        await i.deferReply({ephemeral:true});
+        const message=await sendConfigPanel(i.guild,channel);
+        return i.editReply({content:"تم إرسال لوحة الإعدادات في "+channel+".\n"+message.url});
+      }
+
       // أمر السلاش /ثريد: الإدارة العليا أو الرتبة المحددة من اللوحة داخل الروم المحدد
       if(i.commandName==="ثريد"){
         if(!canCreateThread(i.member,i.channelId)){
@@ -1767,9 +1864,9 @@ client.on("interactionCreate",async i=>{
       }
 
       if(["تح","عرض","مسح"].includes(i.commandName)){
-        if(!canWarn(i.member)){
-          return i.reply({content:"الأمر مخصص للرتب الإدارية العليا الثلاث فقط.",ephemeral:true});
-        }
+        const sub=i.options.getSubcommand();
+        const allowed=i.commandName==="تح"?canWarn(i.member):i.commandName==="عرض"?canViewWarnings(i.member):canClearWarnings(i.member);
+        if(!allowed)return i.reply({content:"ما عندكش صلاحية استخدام أمر التحذيرات هذا.",ephemeral:true});
 
         await i.deferReply({ephemeral:true});
 
@@ -1917,8 +2014,52 @@ client.on("interactionCreate",async i=>{
       }
     }
 
+    if(i.isStringSelectMenu()&&i.customId.startsWith("cfg_")){
+      if(!manager(i.member))return i.reply({content:"لوحة الإعدادات للإدارة العليا فقط.",ephemeral:true});
+      if(i.customId==="cfg_role_category"){
+        const key=i.values[0];
+        return i.update({embeds:[configPanelEmbed()],components:configPanelRows(key,"ticket")});
+      }
+      if(i.customId==="cfg_channel_category"){
+        const key=i.values[0];
+        return i.update({embeds:[configPanelEmbed()],components:configPanelRows("dismissalCommandRoles",key)});
+      }
+    }
+    if(i.isRoleSelectMenu()&&i.customId.startsWith("cfg_roles:")){
+      if(!manager(i.member))return i.reply({content:"لوحة الإعدادات للإدارة العليا فقط.",ephemeral:true});
+      const key=i.customId.slice(10);
+      if(!ROLE_CONFIG_OPTIONS.some(([k])=>k===key))return i.reply({content:"نوع الإعداد غير معروف.",ephemeral:true});
+      const ids=i.values.map(String);
+      if(key==="threadCreateRole")C.threadCreateRole=ids[0]||"";
+      else C[key]=ids;
+      db.controlSettings[key]=key==="threadCreateRole"?C[key]:ids;
+      save();
+      if(key==="threadCreateRole")await syncThreadCreationPermission().catch(err=>console.error("Thread permission sync:",err.message));
+      return i.update({embeds:[configPanelEmbed()],components:configPanelRows(key,"ticket")});
+    }
+    if(i.isChannelSelectMenu()&&i.customId.startsWith("cfg_channel:")){
+      if(!manager(i.member))return i.reply({content:"لوحة الإعدادات للإدارة العليا فقط.",ephemeral:true});
+      const key=i.customId.slice(12);
+      if(!CHANNEL_CONFIG_OPTIONS.some(([k])=>k===key))return i.reply({content:"نوع إعداد الروم غير معروف.",ephemeral:true});
+      const channelId=i.values[0];
+      const channel=await i.guild.channels.fetch(channelId).catch(()=>null);
+      if(!channel||!channel.isTextBased()||channel.guildId!==i.guildId)return i.reply({content:"الروم المحدد غير صالح.",ephemeral:true});
+      C[key]=channelId;
+      db.controlSettings[key]=channelId;
+      save();
+      return i.update({embeds:[configPanelEmbed()],components:configPanelRows("dismissalCommandRoles",key)});
+    }
+
     if(i.isButton()){
       const id=i.customId;
+      if(id.startsWith("cfg_")){
+        if(!manager(i.member))return i.reply({content:"لوحة الإعدادات للإدارة العليا فقط.",ephemeral:true});
+        if(id==="cfg_toggle_admin")db.applicationsOpen=!db.applicationsOpen;
+        else if(id==="cfg_toggle_tiktok")db.tiktokApplicationsOpen=!db.tiktokApplicationsOpen;
+        else if(id!=="cfg_refresh")return;
+        save();
+        return i.update({embeds:[configPanelEmbed()],components:configPanelRows()});
+      }
 
       // أزرار الحضور
       if(id==="attendance_login")return attendanceLogin(i);
@@ -1927,7 +2068,7 @@ client.on("interactionCreate",async i=>{
       if(id==="suggestion_open")return i.showModal(suggestionModal());
       if(id.startsWith("suggest_agree:"))return voteSuggestion(i,id.slice(14),"agree");
       if(id.startsWith("suggest_disagree:"))return voteSuggestion(i,id.slice(17),"disagree");
-      if(id==="tiktok_apply")return i.showModal(tiktokModal());
+      if(id==="tiktok_apply")return db.tiktokApplicationsOpen?i.showModal(tiktokModal()):i.reply({content:"تقديم تيك توك مغلق حالياً.",ephemeral:true});
       if(id.startsWith("tiktok_accept:"))return decideTiktok(i,true,id.slice(14));
       if(id.startsWith("tiktok_reject:"))return decideTiktok(i,false,id.slice(14));
       if(id.startsWith("warn_fire:"))return warningDecision(i,"fire",id.slice(10));
@@ -2093,6 +2234,16 @@ const SUPABASE_URL=process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY=process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SUPABASE_PUBLIC_KEY=process.env.SUPABASE_ANON_KEY||process.env.SUPABASE_PUBLISHABLE_KEY;
 
+function applySavedControlSettings(){
+  const settings=db.controlSettings||{};
+  for(const [key,value] of Object.entries(settings)){
+    if(key==="threadCreateRole")C[key]=String(value||"");
+    else if(Array.isArray(C[key]))C[key]=Array.isArray(value)?value.map(String):[];
+    else if(Object.prototype.hasOwnProperty.call(C,key))C[key]=String(value||"");
+  }
+  syncThreadCreationPermission().catch(err=>console.error("Saved thread permission sync error:",err.message));
+}
+
 function applyDashboardConfig(config){
   if(!config||typeof config!=="object")return;
   const map={
@@ -2101,6 +2252,8 @@ function applyDashboardConfig(config){
     dismissalCommandRoles:"dismissalCommandRoles",blacklistCommandRoles:"blacklistCommandRoles",
     dismissalKeepRoles:"dismissalKeepRoles",
     managers:"managers",staff:"staff",applicationDecisionRoles:"applicationDecisionRoles",
+    clearWarningCommandRoles:"clearWarningCommandRoles",viewWarningCommandRoles:"viewWarningCommandRoles",
+    applicationResults:"applicationResults",tiktokResults:"tiktokResults",
     acceptedRole:"accepted",tiktokDecisionRoles:"tiktokDecisionRoles",tiktokAcceptedRole:"tiktokAcceptedRole",threadWriteRoles:"threadWriteRoles",
     threadChannel:"threadChannel",threadCreateRole:"threadCreateRole",
     attendanceRoles:"attendanceRoles",warningRoles:"warningRoles",dismissalKeepRoles:"dismissalKeepRoles",
