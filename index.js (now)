@@ -231,6 +231,7 @@ function configPanelRows(roleKey="dismissalCommandRoles",channelKey="ticket"){
     new ActionRowBuilder().addComponents(
       btn("cfg_toggle_admin",db.applicationsOpen?"إغلاق تقديم الإدارة":"فتح تقديم الإدارة",db.applicationsOpen?ButtonStyle.Danger:ButtonStyle.Success,"📝"),
       btn("cfg_toggle_tiktok",db.tiktokApplicationsOpen?"إغلاق تقديم تيك توك":"فتح تقديم تيك توك",db.tiktokApplicationsOpen?ButtonStyle.Danger:ButtonStyle.Success,"📱"),
+      btn("cfg_clear_roles:"+roleKey,"مسح رتب الإعداد",ButtonStyle.Secondary,"🧹"),
       btn("cfg_refresh","تحديث اللوحة",ButtonStyle.Secondary,"🔄")
     )
   ];
@@ -2030,9 +2031,12 @@ client.on("interactionCreate",async i=>{
       const key=i.customId.slice(10);
       if(!ROLE_CONFIG_OPTIONS.some(([k])=>k===key))return i.reply({content:"نوع الإعداد غير معروف.",ephemeral:true});
       const ids=i.values.map(String);
-      if(key==="threadCreateRole")C.threadCreateRole=ids[0]||"";
-      else C[key]=ids;
-      db.controlSettings[key]=key==="threadCreateRole"?C[key]:ids;
+      if(key==="threadCreateRole"){
+        if(ids[0])C.threadCreateRole=ids[0];
+      }else{
+        C[key]=[...new Set([...(C[key]||[]),...ids])];
+      }
+      db.controlSettings[key]=key==="threadCreateRole"?C[key]:(C[key]||[]);
       save();
       if(key==="threadCreateRole")await syncThreadCreationPermission().catch(err=>console.error("Thread permission sync:",err.message));
       return i.update({embeds:[configPanelEmbed()],components:configPanelRows(key,"ticket")});
@@ -2068,7 +2072,16 @@ client.on("interactionCreate",async i=>{
         if(!manager(i.member))return i.reply({content:"لوحة الإعدادات للإدارة العليا فقط.",ephemeral:true});
         if(id==="cfg_toggle_admin")db.applicationsOpen=!db.applicationsOpen;
         else if(id==="cfg_toggle_tiktok")db.tiktokApplicationsOpen=!db.tiktokApplicationsOpen;
-        else if(id!=="cfg_refresh")return;
+        else if(id.startsWith("cfg_clear_roles:")){
+          const key=id.slice(16);
+          if(!ROLE_CONFIG_OPTIONS.some(([k])=>k===key))return i.reply({content:"نوع الإعداد غير معروف.",ephemeral:true});
+          if(key==="threadCreateRole")C.threadCreateRole="";
+          else C[key]=[];
+          db.controlSettings[key]=key==="threadCreateRole"?"":[];
+          save();
+          if(key==="threadCreateRole")await syncThreadCreationPermission().catch(err=>console.error("Thread permission sync:",err.message));
+          return i.update({embeds:[configPanelEmbed()],components:configPanelRows(key,"ticket")});
+        }else if(id!=="cfg_refresh")return;
         save();
         return i.update({embeds:[configPanelEmbed()],components:configPanelRows()});
       }
