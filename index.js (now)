@@ -14,6 +14,7 @@ if (!TOKEN || !CLIENT_ID) throw new Error("Set DISCORD_TOKEN and CLIENT_ID in en
 
 const DEFAULT_C = {
   ticket:"1572379773789802516", apps:"1572379768522014770",
+  ticketCategory:"", adminTicketCategory:"",
   applicationsInbox:"1572379769780314123", adminTicket:"1576015693927686185",
   applicationResults:"", tiktokResults:"",
   staff:["1572711098074013887"], accepted:["1573739553859313754"],
@@ -285,6 +286,8 @@ const ROLE_CONFIG_OPTIONS=[
 const CHANNEL_CONFIG_OPTIONS=[
   ["ticket","روم لوحة التكت العادي"],
   ["adminTicket","روم لوحة تكت الإدارة"],
+  ["ticketCategory","كتالوج التكتات العادية"],
+  ["adminTicketCategory","كتالوج تكتات الإدارة"],
   ["threadChannel","الروم المسموح فيه إنشاء الثريد"],
   ["apps","روم لوحة تقديم الإدارة"],
   ["tiktokPanel","روم لوحة تقديم تيك توك"],
@@ -305,11 +308,12 @@ function configPanelRows(roleKey="dismissalCommandRoles",channelKey="ticket"){
     .setPlaceholder("اختر الرتب للإعداد المحدد بالأعلى")
     .setMinValues(0)
     .setMaxValues(roleKey==="threadCreateRole"?1:25);
+  const categoryKey=channelKey==="ticketCategory"||channelKey==="adminTicketCategory";
   const channelMenu=new ChannelSelectMenuBuilder()
     .setCustomId("cfg_channel:"+channelKey)
-    .setPlaceholder("اختر الروم للإعداد المحدد بالأعلى")
+    .setPlaceholder(categoryKey?"اختر كتالوج التكتات":"اختر الروم للإعداد المحدد بالأعلى")
     .setMinValues(1).setMaxValues(1)
-    .setChannelTypes(ChannelType.GuildText,ChannelType.GuildAnnouncement);
+    .setChannelTypes(categoryKey?[ChannelType.GuildCategory]:[ChannelType.GuildText,ChannelType.GuildAnnouncement]);
   const roleCategory=new StringSelectMenuBuilder()
     .setCustomId("cfg_role_category").setPlaceholder("1) اختار الصلاحية التي تبي تحدد رتبها")
     .addOptions(ROLE_CONFIG_OPTIONS.map(([value,label])=>({label,value})));
@@ -339,7 +343,7 @@ function configPanelEmbed(){
   );
   return new EmbedBuilder().setColor(0x7c3aed).setTitle("⚙️ لوحة إعدادات مجلس الشيوخ")
     .setDescription("**الصلاحيات**\n"+roleLines.join("\n")+"\n\n**القنوات**\n"+channelLines.join("\n")+"\n\n**حالة التقديم**\nتقديم الإدارة: "+(isApplicationsOpen()?"🟢 مفتوح":"🔴 مغلق")+"\nتقديم تيك توك: "+(isTiktokApplicationsOpen()?"🟢 مفتوح":"🔴 مغلق"))
-    .setFooter({text:"اختار نوع الإعداد ثم حدّد الرتب أو الروم من القوائم"}).setTimestamp();
+    .setFooter({text:"اختار نوع الإعداد ثم حدّد الرتب أو الروم أو كتالوج التكتات من القوائم"}).setTimestamp();
 }
 async function sendConfigPanel(guild,channel){
   return channel.send({embeds:[configPanelEmbed()],components:configPanelRows()});
@@ -985,6 +989,12 @@ async function setup(guild,fallback){
 }
 
 async function ensureTicketCategory(guild,kind){
+  const configuredId=String(kind==="admin"?C.adminTicketCategory:C.ticketCategory||"").trim();
+  if(configuredId){
+    const configured=await guild.channels.fetch(configuredId).catch(()=>null);
+    if(configured&&configured.guildId===guild.id&&configured.type===ChannelType.GuildCategory)return configured;
+    console.warn("Configured ticket category is invalid for this server:",configuredId);
+  }
   const name=kind==="admin"?"تكتات الإدارة":"التكتات العادية";
   let cat=guild.channels.cache.find(ch=>ch.type===ChannelType.GuildCategory&&ch.name===name);
   if(!cat)cat=await guild.channels.create({name,type:ChannelType.GuildCategory});
@@ -2134,8 +2144,9 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
       const key=i.customId.slice(12);
       if(!CHANNEL_CONFIG_OPTIONS.some(([k])=>k===key))return i.reply({content:"نوع إعداد الروم غير معروف.",ephemeral:true});
       const channelId=i.values[0];
+      const categoryKey=key==="ticketCategory"||key==="adminTicketCategory";
       const channel=await i.guild.channels.fetch(channelId).catch(()=>null);
-      if(!channel||!channel.isTextBased()||channel.guildId!==i.guildId)return i.reply({content:"الروم المحدد غير صالح.",ephemeral:true});
+      if(!channel||channel.guildId!==i.guildId||(categoryKey?channel.type!==ChannelType.GuildCategory:!channel.isTextBased()))return i.reply({content:categoryKey?"الكتالوج المحدد غير صالح. اختار كتالوج من نفس السيرفر.":"الروم المحدد غير صالح.",ephemeral:true});
       C[key]=channelId;
       save();
       if(key==="threadChannel")await syncThreadCreationPermission().catch(err=>console.error("Thread permission sync:",err.message));
