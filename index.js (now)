@@ -2093,6 +2093,7 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
       if(!channel||!channel.isTextBased()||channel.guildId!==i.guildId)return i.reply({content:"الروم المحدد غير صالح.",ephemeral:true});
       C[key]=channelId;
       save();
+      if(key==="threadChannel")await syncThreadCreationPermission().catch(err=>console.error("Thread permission sync:",err.message));
       if(key==="ticket"){
         await channel.send({embeds:[new EmbedBuilder().setColor(0x7c3aed).setTitle("🎫 مركز الدعم والشكاوى").setDescription("اختر نوع التكت، ثم اكتب سبب فتحه في النموذج. يرجى الانتظار وعدم عمل منشن.")],
           components:[row(btn("new_complaint","شكوى على إداري",ButtonStyle.Danger,"⚠️"),btn("new_support","دعم فني",ButtonStyle.Primary,"🛠️"))]});
