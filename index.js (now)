@@ -284,6 +284,8 @@ const ROLE_CONFIG_OPTIONS=[
   ["warningCommandRoles","رتب أمر تحذير إداري"],
   ["clearWarningCommandRoles","رتب أمر مسح تحذيرات إداري"],
   ["viewWarningCommandRoles","رتب أمر عرض إداري"],
+  ["normalTicketClaimRoles","رتب استلام التكتات العادية"],
+  ["adminTicketClaimRoles","رتب استلام تكتات الإدارة"],
   ["warningRole1","رتبة تح اداري | أول تحذير"],
   ["warningRole2","رتبة تح اداري | تاني تحذير"],
   ["warningRole3","رتبة تح اداري | تالت تحذير"],
