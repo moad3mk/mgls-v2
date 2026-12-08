@@ -1903,18 +1903,23 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
         if(!selected||selected.guildId!==i.guildId)return i.reply({content:"اختار روم نصي من نفس السيرفر.",ephemeral:true});
         await i.deferReply({ephemeral:true});
 
-        // نعيد جلب الروم من السيرفر نفسه للتأكد من صحة الـ ID قبل الإرسال.
-        const channel=await i.guild.channels.fetch(selected.id).catch(()=>null);
-        if(!channel||channel.guildId!==i.guildId||!channel.isTextBased()){
-          return i.editReply({content:"الروم اللي اخترته مش موجود أو البوت ما يقدرش يوصل له. اختار الروم من جديد من نفس السيرفر.\nID الروم: "+selected.id});
+        // استخدم كائن الروم الذي وصل مباشرة من تفاعل Discord بدل إعادة طلبه بالـ ID.
+        const channel=selected;
+        if(channel.guildId!==i.guildId||typeof channel.send!=="function"||!channel.isTextBased()){
+          return i.editReply({content:"الروم المختار مش روم نصي صالح داخل هذا السيرفر. اختار روم نصي من القائمة."});
         }
 
         try{
+          const me=await i.guild.members.fetchMe();
+          const perms=channel.permissionsFor(me);
+          if(!perms?.has(PermissionFlagsBits.ViewChannel)||!perms?.has(PermissionFlagsBits.SendMessages)){
+            return i.editReply({content:"البوت ما عندهش صلاحية مشاهدة وإرسال رسائل في الروم المختار. فعّل له View Channel و Send Messages."});
+          }
           const message=await sendConfigPanel(i.guild,channel);
           return i.editReply({content:"تم إرسال لوحة الإعدادات في "+channel+".\n"+message.url});
         }catch(err){
-          console.error("Config panel send failed:",{guildId:i.guildId,channelId:channel.id,code:err.code,status:err.status,message:err.message});
-          return i.editReply({content:"فشل إرسال اللوحة إلى الروم المحدد.\nID الروم: "+channel.id+"\nالسبب: "+(err.message||"خطأ غير معروف")});
+          console.error("Config panel send failed:",{guildId:i.guildId,channelId:channel.id,code:err.code,status:err.status,message:err.message,rawError:err.rawError});
+          return i.editReply({content:"فشل إرسال لوحة الإعدادات.\nالسيرفر: "+i.guild.name+" ("+i.guildId+")\nالروم: "+channel.id+"\nالسبب: "+(err.message||"خطأ غير معروف")});
         }
       }
 
