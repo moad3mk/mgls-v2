@@ -21,7 +21,7 @@ const C = {
   managers:["1573647208329248891","1525782623941558373"],
   adminTicketClaimRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
   warningCommandRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
-  dismissalCommandRoles:["1572711139312140420","1572711079555891250","1525782623941551555"],
+  dismissalCommandRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
   blacklistCommandRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
   clearWarningCommandRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
   viewWarningCommandRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
@@ -2047,6 +2047,18 @@ client.on("interactionCreate",async i=>{
       C[key]=channelId;
       db.controlSettings[key]=channelId;
       save();
+      if(key==="ticket"){
+        await channel.send({embeds:[new EmbedBuilder().setColor(0x7c3aed).setTitle("🎫 مركز الدعم والشكاوى").setDescription("اختر نوع التكت، ثم اكتب سبب فتحه في النموذج. يرجى الانتظار وعدم عمل منشن.")],
+          components:[row(btn("new_complaint","شكوى على إداري",ButtonStyle.Danger,"⚠️"),btn("new_support","دعم فني",ButtonStyle.Primary,"🛠️"))]});
+      }else if(key==="adminTicket"){
+        await channel.send({embeds:[new EmbedBuilder().setColor(0x7c3aed).setTitle("🎫 تكت الإدارة").setDescription("إذا عندك مشكلة أو اعتراض افتح تكت واكتب السبب.")],
+          components:[row(btn("new_admin","فتح تكت إدارة",ButtonStyle.Primary,"🎫"))]});
+      }else if(key==="apps"){
+        await channel.send({embeds:[new EmbedBuilder().setColor(0x7c3aed).setTitle("📝 التقديم للإدارة").setDescription("اضغط الزر وأجب عن الأسئلة الستة على مرحلتين. سيتم إرسال طلبك للإدارة.")],
+          components:[row(btn("apply","تقديم إدارة",ButtonStyle.Success,"📨"))]});
+      }else if(key==="tiktokPanel"){
+        await sendTiktokPanel(channel);
+      }
       return i.update({embeds:[configPanelEmbed()],components:configPanelRows("dismissalCommandRoles",key)});
     }
 
@@ -2270,6 +2282,7 @@ function applyDashboardConfig(config){
     else C[key]=Array.isArray(value)?String(value[0]||""):String(value??"");
   }
   syncThreadCreationPermission().catch(err=>console.error("Thread permission sync error:",err.message));
+  applySavedControlSettings();
 }
 
 let appliedThreadPermissionKey=null;
