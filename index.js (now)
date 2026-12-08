@@ -178,6 +178,7 @@ const client=new Client({intents:[
 
 const inviteUses=new Map();
 const pendingAppAnswers=new Map();
+const pendingAppKey=(guildId,userId)=>String(guildId)+":"+String(userId);
 
 async function cacheGuildInvites(guild){
   try{
@@ -1108,7 +1109,7 @@ async function submitApp(i){
     oath:i.fields.getTextInputValue("oath").trim()
   };
 
-  pendingAppAnswers.set(i.user.id,{
+  pendingAppAnswers.set(pendingAppKey(i.guildId,i.user.id),{
     guildId:i.guildId,answers,createdAt:Date.now()
   });
 
@@ -1122,14 +1123,14 @@ async function submitApp(i){
 }
 
 async function submitAppTag(i){
-  const p=pendingAppAnswers.get(i.user.id);
+  const p=pendingAppAnswers.get(pendingAppKey(i.guildId,i.user.id));
 
   if(!p||p.guildId!==i.guildId){
     return i.reply({content:"انتهت بيانات تقديمك. اضغط تقديم إدارة وابدأ من جديد.",ephemeral:true});
   }
 
   if(Date.now()-p.createdAt>900000){
-    pendingAppAnswers.delete(i.user.id);
+    pendingAppAnswers.delete(pendingAppKey(i.guildId,i.user.id));
     return i.reply({content:"انتهى وقت التقديم. اضغط تقديم إدارة وابدأ من جديد.",ephemeral:true});
   }
 
