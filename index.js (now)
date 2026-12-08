@@ -346,12 +346,11 @@ async function sendConfigPanel(guild,channel){
 }
 
 async function panel(guild,cid,fallback,title,desc,buttons){
-  let ch=await guild.channels.fetch(cid).catch(()=>null);
-  if(!ch||ch.guildId!==guild.id||!ch.isTextBased()){
-    ch=await guild.channels.fetch(fallback).catch(()=>null);
-  }
-  if(!ch?.isTextBased()||ch.guildId!==guild.id){
-    throw new Error("لم أجد روم صالحاً لإرسال اللوحة داخل هذا السيرفر.");
+  // لا نحاول جلب قناة إذا كان إعداد هذا السيرفر فارغاً أو غير صالح.
+  let ch=await fetchGuildTextChannel(guild,cid);
+  if(!ch)ch=await fetchGuildTextChannel(guild,fallback);
+  if(!ch){
+    throw new Error("لم أجد روم نصي صالحاً داخل السيرفر الحالي. حدّد روم اللوحة أو استخدم الأمر داخل روم نصي.");
   }
   await ch.send({
     embeds:[new EmbedBuilder().setColor(0x7c3aed).setTitle(title).setDescription(desc)],
@@ -964,9 +963,11 @@ async function setup(guild,fallback){
     [row(btn("new_admin","فتح تكت إدارة",ButtonStyle.Primary,"🎫"))]
   );
 
-  const g=await guild.channels.fetch(C.genderPanel).catch(()=>null);
-  if(!g?.isTextBased()||g.guildId!==guild.id){
-    throw new Error("روم لوحة الرتب الجديد غير موجود أو غير صالح.");
+  // إذا لم تُحدد قناة لوحة الرتب في هذا السيرفر، أرسلها في روم تنفيذ الأمر.
+  let g=await fetchGuildTextChannel(guild,C.genderPanel);
+  if(!g)g=await fetchGuildTextChannel(guild,fallback);
+  if(!g){
+    throw new Error("روم لوحة الرتب غير محدد أو غير صالح، ولم أجد روم تنفيذ الأمر.");
   }
 
   await g.send({
@@ -1998,8 +1999,19 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
 
       if(i.commandName==="setup-panels"){
         await i.deferReply({ephemeral:true});
-        await setup(i.guild,i.channelId);
-        return i.editReply({content:"تم إرسال اللوحات."});
+        try{
+          await setup(i.guild,i.channelId);
+          return i.editReply({content:"تم إرسال اللوحات في القنوات المحددة لهذا السيرفر، وأي لوحة بدون قناة محددة أُرسلت في روم تنفيذ الأمر."});
+        }catch(err){
+          console.error("Setup panels failed:",{
+            guildId:i.guildId,
+            channelId:i.channelId,
+            message:err?.message,
+            code:err?.code,
+            stack:err?.stack
+          });
+          return i.editReply({content:"فشل إرسال اللوحات في هذا السيرفر.\nالسبب: "+(err?.message||"خطأ غير معروف")});
+        }
       }
 
       if(i.commandName==="applications"){
