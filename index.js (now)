@@ -210,7 +210,7 @@ client.on("inviteDelete",invite=>inviteUses.get(invite.guild.id)?.delete(invite.
 const cmd=[
   new SlashCommandBuilder().setName("setup-panels").setDescription("إرسال لوحات التكت والتقديم"),
   new SlashCommandBuilder().setName("applications").setDescription("التحكم في فتح وإيقاف تقديم الإدارة"),
-  new SlashCommandBuilder().setName("إعدادات-الإدارة").setDescription("لوحة إعدادات مستقلة للرتب والقنوات والتقديم في هذا السيرفر").addChannelOption(o=>o.setName("channel").setDescription("الروم الذي تُرسل فيه لوحة الإعدادات").addChannelTypes(ChannelType.GuildText,ChannelType.GuildAnnouncement).setRequired(true)),
+  new SlashCommandBuilder().setName("إعدادات-الإدارة").setDescription("إرسال لوحة إعدادات الرتب والقنوات في نفس الروم"),
 
   new SlashCommandBuilder()
     .setName("ثريد")
@@ -1899,27 +1899,22 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
 
       if(i.commandName==="إعدادات-الإدارة"){
         if(!manager(i.member))return i.reply({content:"لوحة الإعدادات مخصصة للإدارة العليا فقط.",ephemeral:true});
-        const selected=i.options.getChannel("channel");
-        if(!selected||selected.guildId!==i.guildId)return i.reply({content:"اختار روم نصي من نفس السيرفر.",ephemeral:true});
-        await i.deferReply({ephemeral:true});
-
-        // استخدم كائن الروم الذي وصل مباشرة من تفاعل Discord بدل إعادة طلبه بالـ ID.
-        const channel=selected;
-        if(channel.guildId!==i.guildId||typeof channel.send!=="function"||!channel.isTextBased()){
-          return i.editReply({content:"الروم المختار مش روم نصي صالح داخل هذا السيرفر. اختار روم نصي من القائمة."});
+        const channel=i.channel;
+        if(!i.guild||!channel||channel.guildId!==i.guildId||typeof channel.send!=="function"||!channel.isTextBased()){
+          return i.reply({content:"استخدم الأمر داخل روم نصي في السيرفر.",ephemeral:true});
         }
-
+        await i.deferReply({ephemeral:true});
         try{
           const me=await i.guild.members.fetchMe();
           const perms=channel.permissionsFor(me);
           if(!perms?.has(PermissionFlagsBits.ViewChannel)||!perms?.has(PermissionFlagsBits.SendMessages)){
-            return i.editReply({content:"البوت ما عندهش صلاحية مشاهدة وإرسال رسائل في الروم المختار. فعّل له View Channel و Send Messages."});
+            return i.editReply({content:"البوت ما عندهش صلاحية مشاهدة وإرسال رسائل في هذا الروم. فعّل له View Channel و Send Messages."});
           }
           const message=await sendConfigPanel(i.guild,channel);
-          return i.editReply({content:"تم إرسال لوحة الإعدادات في "+channel+".\n"+message.url});
+          return i.editReply({content:"تم إرسال لوحة الإعدادات في نفس الروم: "+message.url});
         }catch(err){
           console.error("Config panel send failed:",{guildId:i.guildId,channelId:channel.id,code:err.code,status:err.status,message:err.message,rawError:err.rawError});
-          return i.editReply({content:"فشل إرسال لوحة الإعدادات.\nالسيرفر: "+i.guild.name+" ("+i.guildId+")\nالروم: "+channel.id+"\nالسبب: "+(err.message||"خطأ غير معروف")});
+          return i.editReply({content:"فشل إرسال لوحة الإعدادات في هذا الروم. السبب: "+(err.message||"خطأ غير معروف")});
         }
       }
 
