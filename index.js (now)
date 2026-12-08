@@ -291,7 +291,12 @@ const CHANNEL_CONFIG_OPTIONS=[
   ["applicationsInbox","روم استلام تقديمات الإدارة"],
   ["tiktokInbox","روم استلام تقديمات تيك توك"],
   ["applicationResults","روم نتائج تقديم الإدارة"],
-  ["tiktokResults","روم نتائج تقديم تيك توك"]
+  ["tiktokResults","روم نتائج تقديم تيك توك"],
+  ["suggestions","روم الاقتراحات"],
+  ["attendanceChannel","روم لوحة الحضور"],
+  ["genderPanel","روم لوحة اختيار الجنس"],
+  ["warningAnnouncement","روم إعلان التحذيرات"],
+  ["joinLeaveLog","روم لوقات الدخول والخروج"]
 ];
 
 function configPanelRows(roleKey="dismissalCommandRoles",channelKey="ticket"){
@@ -400,12 +405,9 @@ function attendanceButtons(){
 }
 
 async function updateAttendancePanel(){
-  const ch=await client.channels.fetch(C.attendanceChannel).catch(()=>null);
-
-  if(!ch?.isTextBased()){
-    console.error("Attendance channel not found:",C.attendanceChannel);
-    return;
-  }
+  const guild=client.guilds.cache.get(guildContext.getStore());
+  const ch=await fetchGuildTextChannel(guild,C.attendanceChannel);
+  if(!ch)return;
 
   const payload={
     embeds:[attendanceEmbed()],
