@@ -103,7 +103,7 @@ for(const key of GUILD_DATA_KEYS){
   delete db[key];
 }
 db.guildSettings[LEGACY_GUILD_ID] ||= {config:{...DEFAULT_C},applicationsOpen:true,tiktokApplicationsOpen:true};
-db.guildSettings[LEGACY_GUILD_ID].config ||= {...DEFAULT_C};
+db.guildSettings[LEGACY_GUILD_ID].config={...DEFAULT_C,...(db.guildSettings[LEGACY_GUILD_ID].config||{})};
 
 const rawDb=db;
 db=new Proxy(rawDb,{
