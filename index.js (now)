@@ -29,6 +29,10 @@ const DEFAULT_C = {
   applicationDecisionRoles:["1573647208329248891","1525782623941558373"],
   warningDecisionRoles:["1572711139312140420","1572711079555891250","1525782623941558373"],
   warningRoles:["1576199874217771158","1576199926310768650","1576199964630061228"],
+  warningRole1:"1576199874217771158",
+  warningRole2:"1576199926310768650",
+  warningRole3:"1576199964630061228",
+  clearWarningRoles:["1576199874217771158","1576199926310768650","1576199964630061228"],
   warningAnnouncement:"1572379819792933025",
   keepAfterDismissal:"1573071505523482685",
   dismissalKeepRoles:["1574842647741341924","1573071505523482685","1574842690523111434"],
@@ -244,6 +248,7 @@ const canWarn=m=>hasAnyRole(m,C.warningCommandRoles);
 const canClearWarnings=m=>hasAnyRole(m,C.clearWarningCommandRoles);
 const canViewWarnings=m=>hasAnyRole(m,C.viewWarningCommandRoles);
 const canDecideWarning=m=>hasAnyRole(m,C.warningDecisionRoles);
+const getWarningRoleIds=()=>[C.warningRole1||C.warningRoles?.[0]||"",C.warningRole2||C.warningRoles?.[1]||"",C.warningRole3||C.warningRoles?.[2]||""];
 
 // صلاحية تسجيل الحضور
 const canAttendance=m=>
@@ -279,6 +284,10 @@ const ROLE_CONFIG_OPTIONS=[
   ["warningCommandRoles","رتب أمر تحذير إداري"],
   ["clearWarningCommandRoles","رتب أمر مسح تحذيرات إداري"],
   ["viewWarningCommandRoles","رتب أمر عرض إداري"],
+  ["warningRole1","رتبة تح اداري | أول تحذير"],
+  ["warningRole2","رتبة تح اداري | تاني تحذير"],
+  ["warningRole3","رتبة تح اداري | تالت تحذير"],
+  ["clearWarningRoles","رتب مسح تح اداري"],
   ["threadCreateRole","رتبة أمر ثريد"],
   ["applicationDecisionRoles","رتب قبول ورفض تقديم الإدارة"],
   ["tiktokDecisionRoles","رتب قبول ورفض تقديم تيك توك"]
@@ -307,7 +316,7 @@ function configPanelRows(roleKey="dismissalCommandRoles",channelKey="ticket"){
     .setCustomId("cfg_roles:"+roleKey)
     .setPlaceholder("اختر الرتب للإعداد المحدد بالأعلى")
     .setMinValues(0)
-    .setMaxValues(roleKey==="threadCreateRole"?1:25);
+    .setMaxValues(["threadCreateRole","warningRole1","warningRole2","warningRole3"].includes(roleKey)?1:25);
   const categoryKey=channelKey==="ticketCategory"||channelKey==="adminTicketCategory";
   const channelMenu=new ChannelSelectMenuBuilder()
     .setCustomId("cfg_channel:"+channelKey)
@@ -335,7 +344,8 @@ function configPanelRows(roleKey="dismissalCommandRoles",channelKey="ticket"){
 }
 function configPanelEmbed(){
   const roleLines=ROLE_CONFIG_OPTIONS.map(([key,label])=>{
-    const ids=key==="threadCreateRole"?(C[key]?[C[key]]:[]):(C[key]||[]);
+    const singleRole=["threadCreateRole","warningRole1","warningRole2","warningRole3"].includes(key);
+    const ids=singleRole?(C[key]?[C[key]]:[]):(C[key]||[]);
     return "**"+label+":** "+(ids.length?ids.map(id=>"<@&"+id+">").join("، "):"غير محدد");
   });
   const channelLines=CHANNEL_CONFIG_OPTIONS.map(([key,label])=>
@@ -1449,7 +1459,7 @@ async function showAdminWarnings(i,member){
 }
 
 async function clearAdminWarnings({target,reply}){
-  const held=C.warningRoles.filter(id=>target.roles.cache.has(id));
+  const held=(C.clearWarningRoles||[]).filter(id=>target.roles.cache.has(id));
 
   try{
     if(held.length)await target.roles.remove(held,"مسح جميع التحذيرات الإدارية");
@@ -1515,19 +1525,21 @@ async function addAdminWarning({guild,target,moderator,reason,reply}){
 
   try{
     if(count<=3){
-      const old=C.warningRoles.filter((id,n)=>n!==index&&target.roles.cache.has(id));
+      const warningRoles=getWarningRoleIds();
+      const old=warningRoles.filter((id,n)=>n!==index&&id&&target.roles.cache.has(id));
       if(old.length)await target.roles.remove(old,"تحديث رتبة مرحلة التحذير الإداري");
 
-      const wanted=C.warningRoles[index];
-      if(!target.roles.cache.has(wanted)){
+      const wanted=warningRoles[index];
+      if(wanted&&!target.roles.cache.has(wanted)){
         await target.roles.add(wanted,"رتبة التحذير الإداري رقم "+count);
       }
     }else{
-      const old=C.warningRoles.slice(0,2).filter(id=>target.roles.cache.has(id));
+      const warningRoles=getWarningRoleIds();
+      const old=warningRoles.slice(0,2).filter(id=>id&&target.roles.cache.has(id));
       if(old.length)await target.roles.remove(old,"تثبيت مرحلة التحذير الثالثة");
 
-      if(!target.roles.cache.has(C.warningRoles[2])){
-        await target.roles.add(C.warningRoles[2],"تثبيت مرحلة التحذير الثالثة");
+      if(warningRoles[2]&&!target.roles.cache.has(warningRoles[2])){
+        await target.roles.add(warningRoles[2],"تثبيت مرحلة التحذير الثالثة");
       }
     }
   }catch(err){
@@ -1582,7 +1594,7 @@ async function addAdminWarning({guild,target,moderator,reason,reply}){
   return reply({
     content:
       `تم إعطاء <@${target.id}> التحذير رقم **${count}**.\n`+
-      `رتبة المرحلة: <@&${C.warningRoles[index]}>`+
+      `رتبة المرحلة: <@&${getWarningRoleIds()[index]||"غير محددة"}>`+
       (count===3?"\nتم إرسال إعلان القرار للإدارة العليا.":count>3?"\nوصل الإداري للمرحلة الثالثة بالفعل؛ لن يتكرر إعلان الفصل.":""),
     ephemeral:true
   });
@@ -2130,8 +2142,8 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
       const key=i.customId.slice(10);
       if(!ROLE_CONFIG_OPTIONS.some(([k])=>k===key))return i.reply({content:"نوع الإعداد غير معروف.",ephemeral:true});
       const ids=i.values.map(String);
-      if(key==="threadCreateRole"){
-        if(ids[0])C.threadCreateRole=ids[0];
+      if(["threadCreateRole","warningRole1","warningRole2","warningRole3"].includes(key)){
+        C[key]=ids[0]||"";
       }else{
         C[key]=[...new Set(ids)];
       }
@@ -2174,7 +2186,7 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
         else if(id.startsWith("cfg_clear_roles:")){
           const key=id.slice(16);
           if(!ROLE_CONFIG_OPTIONS.some(([k])=>k===key))return i.reply({content:"نوع الإعداد غير معروف.",ephemeral:true});
-          if(key==="threadCreateRole")C.threadCreateRole="";
+          if(["threadCreateRole","warningRole1","warningRole2","warningRole3"].includes(key))C[key]="";
           else C[key]=[];
           save();
           if(key==="threadCreateRole")await syncThreadCreationPermission().catch(err=>console.error("Thread permission sync:",err.message));
