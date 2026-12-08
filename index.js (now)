@@ -161,7 +161,7 @@ client.on("inviteDelete",invite=>inviteUses.get(invite.guild.id)?.delete(invite.
 const cmd=[
   new SlashCommandBuilder().setName("setup-panels").setDescription("إرسال لوحات التكت والتقديم"),
   new SlashCommandBuilder().setName("applications").setDescription("التحكم في فتح وإيقاف تقديم الإدارة"),
-  new SlashCommandBuilder().setName("إعدادات-الإدارة").setDescription("إرسال لوحة إعدادات الرتب والقنوات والتقديم").addChannelOption(o=>o.setName("channel").setDescription("الروم الذي تُرسل فيه لوحة الإعدادات").addChannelTypes(ChannelType.GuildText,ChannelType.GuildAnnouncement).setRequired(true)),
+  new SlashCommandBuilder().setName("إعدادات-الإدارة").setDescription("لوحة إعدادات مستقلة للرتب والقنوات والتقديم في هذا السيرفر").addChannelOption(o=>o.setName("channel").setDescription("الروم الذي تُرسل فيه لوحة الإعدادات").addChannelTypes(ChannelType.GuildText,ChannelType.GuildAnnouncement).setRequired(true)),
 
   new SlashCommandBuilder()
     .setName("ثريد")
@@ -646,6 +646,8 @@ async function sendTiktokPanel(channel){
     components:[row(btn("tiktok_apply","تقديم مسك حساب تيك توك",ButtonStyle.Success,"📱"))]
   });
 
+  const settings=getGuildSettings(channel.guildId);
+  if(settings)settings.tiktokPanelMessageId=msg.id;
   db.tiktokPanelMessageId=msg.id;
   save();
   return msg;
@@ -653,12 +655,13 @@ async function sendTiktokPanel(channel){
 
 async function ensureTiktokPanel(){
   const ch=await client.channels.fetch(C.tiktokPanel).catch(()=>null);
-  if(!ch?.isTextBased()){
-    console.error("Tiktok panel channel not found:",C.tiktokPanel);
+  if(!ch?.isTextBased()||!guildContext.getStore()||ch.guildId!==guildContext.getStore()){
+    console.error("Tiktok panel channel not found in this server:",C.tiktokPanel);
     return;
   }
 
-  if(db.tiktokPanelMessageId&&await ch.messages.fetch(db.tiktokPanelMessageId).catch(()=>null))return;
+  const settings=getGuildSettings(ch.guildId);
+  if(settings?.tiktokPanelMessageId&&await ch.messages.fetch(settings.tiktokPanelMessageId).catch(()=>null))return;
   await sendTiktokPanel(ch);
 }
 
@@ -1844,9 +1847,11 @@ client.once("clientReady",async()=>{
     console.error("Suggestion panel startup error:",err)
   );
 
-  ensureTiktokPanel().catch(err=>
-    console.error("Tiktok panel startup error:",err)
-  );
+  for(const guild of client.guilds.cache.values()){
+    await guildContext.run(guild.id,async()=>{
+      await ensureTiktokPanel().catch(err=>console.error("Tiktok panel startup error in "+guild.name+":",err));
+    });
+  }
 
   ensureAttendancePanel().catch(err=>
     console.error("Attendance panel startup error:",err)
