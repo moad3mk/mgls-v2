@@ -2183,8 +2183,7 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
       save();
       if(key==="threadChannel")await syncThreadCreationPermission().catch(err=>console.error("Thread permission sync:",err.message));
       if(key==="ticket"){
-        await channel.send({embeds:[new EmbedBuilder().setColor(0x7c3aed).setTitle("🎫 مركز الدعم والشكاوى").setDescription("اختر نوع التكت، ثم اكتب سبب فتحه في النموذج. يرجى الانتظار وعدم عمل منشن.")],
-          components:[row(btn("new_complaint","شكوى على إداري",ButtonStyle.Danger,"⚠️"),btn("new_support","دعم فني",ButtonStyle.Primary,"🛠️"))]});
+        await channel.send(normalTicketPanelPayload());
       }else if(key==="adminTicket"){
         await channel.send({embeds:[new EmbedBuilder().setColor(0x7c3aed).setTitle("🎫 تكت الإدارة").setDescription("إذا عندك مشكلة أو اعتراض افتح تكت واكتب السبب.")],
           components:[row(btn("new_admin","فتح تكت إدارة",ButtonStyle.Primary,"🎫"))]});
