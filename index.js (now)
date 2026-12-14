@@ -75,7 +75,10 @@ const DEFAULT_C = {
     "1572711139312140420",
     "1572711079555891250",
     "1576349155868020867"
-  ]
+  ],
+  normalTicketButton1Label:"شكوى على إداري", normalTicketButton1Emoji:"⚠️",
+  normalTicketButton2Label:"دعم فني", normalTicketButton2Emoji:"🛠️",
+  normalTicketImage:""
 };
 
 const FILE="./data.json";
@@ -351,7 +354,8 @@ function configPanelRows(roleKey="dismissalCommandRoles",channelKey="ticket"){
       btn("cfg_toggle_admin",isApplicationsOpen()?"إغلاق تقديم الإدارة":"فتح تقديم الإدارة",isApplicationsOpen()?ButtonStyle.Danger:ButtonStyle.Success,"📝"),
       btn("cfg_toggle_tiktok",isTiktokApplicationsOpen()?"إغلاق تقديم تيك توك":"فتح تقديم تيك توك",isTiktokApplicationsOpen()?ButtonStyle.Danger:ButtonStyle.Success,"📱"),
       btn("cfg_clear_roles:"+roleKey,"مسح رتب الإعداد",ButtonStyle.Secondary,"🧹"),
-      btn("cfg_refresh","تحديث اللوحة",ButtonStyle.Secondary,"🔄")
+      btn("cfg_refresh","تحديث اللوحة",ButtonStyle.Secondary,"🔄"),
+      btn("cfg_normal_ticket_options","إعدادات التكت العادي",ButtonStyle.Primary,"🎫")
     )
   ];
 }
@@ -365,11 +369,32 @@ function configPanelEmbed(){
     "**"+label+":** "+(C[key]?"<#"+C[key]+">":"غير محدد")
   );
   return new EmbedBuilder().setColor(0x7c3aed).setTitle("⚙️ لوحة إعدادات مجلس الشيوخ")
-    .setDescription("**الصلاحيات**\n"+roleLines.join("\n")+"\n\n**القنوات**\n"+channelLines.join("\n")+"\n\n**حالة التقديم**\nتقديم الإدارة: "+(isApplicationsOpen()?"🟢 مفتوح":"🔴 مغلق")+"\nتقديم تيك توك: "+(isTiktokApplicationsOpen()?"🟢 مفتوح":"🔴 مغلق"))
+    .setDescription("**الصلاحيات**\n"+roleLines.join("\n")+"\n\n**القنوات**\n"+channelLines.join("\n")+"\n\n**إعدادات التكت العادي**\nالزر الأول: "+C.normalTicketButton1Emoji+" "+C.normalTicketButton1Label+"\nالزر الثاني: "+C.normalTicketButton2Emoji+" "+C.normalTicketButton2Label+"\nالصورة: "+(C.normalTicketImage?"مضافة":"غير مضافة")+"\n\n**حالة التقديم**\nتقديم الإدارة: "+(isApplicationsOpen()?"🟢 مفتوح":"🔴 مغلق")+"\nتقديم تيك توك: "+(isTiktokApplicationsOpen()?"🟢 مفتوح":"🔴 مغلق"))
     .setFooter({text:"اختار نوع الإعداد ثم حدّد الرتب أو الروم أو كتالوج التكتات من القوائم"}).setTimestamp();
 }
 async function sendConfigPanel(guild,channel){
   return channel.send({embeds:[configPanelEmbed()],components:configPanelRows()});
+}
+function normalTicketPanelPayload(){
+  const embed=new EmbedBuilder().setColor(0x7c3aed).setTitle("🎫 مركز الدعم والشكاوى")
+    .setDescription("اختر نوع التكت، ثم اكتب سبب فتحه في النموذج. يرجى الانتظار وعدم عمل منشن.");
+  if(C.normalTicketImage)embed.setImage(C.normalTicketImage);
+  return {embeds:[embed],components:[row(
+    btn("new_complaint",String(C.normalTicketButton1Label||"شكوى على إداري").slice(0,80),ButtonStyle.Danger,C.normalTicketButton1Emoji||"⚠️"),
+    btn("new_support",String(C.normalTicketButton2Label||"دعم فني").slice(0,80),ButtonStyle.Primary,C.normalTicketButton2Emoji||"🛠️")
+  )]};
+}
+function normalTicketButtonSettingsModal(){
+  const modal=new ModalBuilder().setCustomId("cfg_normal_ticket_buttons").setTitle("تعديل زري التكت العادي");
+  for(const [id,label,value] of [
+    ["normal_ticket_btn1_label","اسم الزر الأول",C.normalTicketButton1Label||"شكوى على إداري"],
+    ["normal_ticket_btn1_emoji","إيموجي الزر الأول",C.normalTicketButton1Emoji||"⚠️"],
+    ["normal_ticket_btn2_label","اسم الزر الثاني",C.normalTicketButton2Label||"دعم فني"],
+    ["normal_ticket_btn2_emoji","إيموجي الزر الثاني",C.normalTicketButton2Emoji||"🛠️"]
+  ]){
+    modal.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(id.includes("emoji")?20:80).setValue(String(value).slice(0,id.includes("emoji")?20:80))));
+  }
+  return modal;
 }
 
 async function panel(guild,cid,fallback,title,desc,buttons){
@@ -379,7 +404,8 @@ async function panel(guild,cid,fallback,title,desc,buttons){
   if(!ch){
     throw new Error("لم أجد روم نصي صالحاً داخل السيرفر الحالي. حدّد روم اللوحة أو استخدم الأمر داخل روم نصي.");
   }
-  await ch.send({
+  if(title==="🎫 مركز الدعم والشكاوى")await ch.send(normalTicketPanelPayload());
+  else await ch.send({
     embeds:[new EmbedBuilder().setColor(0x7c3aed).setTitle(title).setDescription(desc)],
     components:buttons
   });
@@ -1109,6 +1135,8 @@ async function createTicket(i,kind,reason){
       {name:"صاحب التكت",value:"<@"+i.user.id+">",inline:true},
       {name:"سبب فتح التكت",value:reason.slice(0,1024)}
     );
+
+  if(kind!=="admin"&&C.normalTicketImage)e.setImage(C.normalTicketImage);
 
   const roles=kind==="admin"?C.adminTicketClaimRoles:C.normalTicketClaimRoles;
 
@@ -2196,10 +2224,22 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
       return i.update({embeds:[configPanelEmbed()],components:configPanelRows("dismissalCommandRoles",key)});
     }
 
+    if(i.isModalSubmit()&&i.customId==="cfg_normal_ticket_buttons"){
+      if(!manager(i.member))return i.reply({content:"لوحة الإعدادات للإدارة العليا فقط.",ephemeral:true});
+      C.normalTicketButton1Label=i.fields.getTextInputValue("normal_ticket_btn1_label").trim().slice(0,80)||"شكوى على إداري";
+      C.normalTicketButton1Emoji=i.fields.getTextInputValue("normal_ticket_btn1_emoji").trim().slice(0,20)||"⚠️";
+      C.normalTicketButton2Label=i.fields.getTextInputValue("normal_ticket_btn2_label").trim().slice(0,80)||"دعم فني";
+      C.normalTicketButton2Emoji=i.fields.getTextInputValue("normal_ticket_btn2_emoji").trim().slice(0,20)||"🛠️";
+      save();
+      const ticketChannel=await fetchGuildTextChannel(i.guild,C.ticket);
+      if(ticketChannel)await ticketChannel.send(normalTicketPanelPayload()).catch(err=>console.error("Refresh normal ticket panel:",err.message));
+      return i.reply({content:"تم حفظ أسماء وإيموجيات الزرين، ونزلت لوحة التكت العادي بالتعديلات الجديدة.",ephemeral:true});
+    }
     if(i.isButton()){
       const id=i.customId;
       if(id.startsWith("cfg_")){
         if(!manager(i.member))return i.reply({content:"لوحة الإعدادات للإدارة العليا فقط.",ephemeral:true});
+        if(id==="cfg_normal_ticket_options")return i.reply({content:"إعدادات لوحة التكت العادي:",components:[row(btn("normal_ticket_edit_buttons","تعديل الزرين",ButtonStyle.Primary,"✏️"),btn("normal_ticket_upload_image","رفع صورة",ButtonStyle.Success,"🖼️"))],ephemeral:true});
         if(id==="cfg_toggle_admin")setApplicationsOpen(!isApplicationsOpen());
         else if(id==="cfg_toggle_tiktok")setTiktokApplicationsOpen(!isTiktokApplicationsOpen());
         else if(id.startsWith("cfg_clear_roles:")){
@@ -2215,6 +2255,20 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
         return i.update({embeds:[configPanelEmbed()],components:configPanelRows()});
       }
 
+      if(id==="normal_ticket_edit_buttons")return i.showModal(normalTicketButtonSettingsModal());
+      if(id==="normal_ticket_upload_image"){
+        if(!manager(i.member))return i.reply({content:"هذا الإعداد للإدارة العليا فقط.",ephemeral:true});
+        if(!i.channel||typeof i.channel.awaitMessages!=="function")return i.reply({content:"افتح إعدادات الإدارة داخل روم نصي ثم جرّب رفع الصورة.",ephemeral:true});
+        await i.reply({content:"ارسل الصورة هنا كرسالة في نفس الروم خلال دقيقتين. لازم تكون صورة بصيغة PNG أو JPG أو WEBP.",ephemeral:true});
+        const collected=await i.channel.awaitMessages({filter:m=>m.author.id===i.user.id&&m.attachments.size>0,time:120000,max:1}).catch(()=>null);
+        const uploaded=collected?.first()?.attachments?.first();
+        if(!uploaded||!(uploaded.contentType||"").startsWith("image/"))return i.followUp({content:"ما وصلتش صورة صالحة. جرّب من جديد واضغط رفع صورة.",ephemeral:true});
+        C.normalTicketImage=uploaded.url;
+        save();
+        const ticketChannel=await fetchGuildTextChannel(i.guild,C.ticket);
+        if(ticketChannel)await ticketChannel.send(normalTicketPanelPayload()).catch(err=>console.error("Refresh normal ticket panel:",err.message));
+        return i.followUp({content:"تم حفظ الصورة، ونزلت لوحة التكت العادي بالصورة الجديدة. الصورة بتظهر كذلك داخل كل تكت عادي جديد.",ephemeral:true});
+      }
       // أزرار الحضور
       if(id==="attendance_login")return attendanceLogin(i);
       if(id==="attendance_logout")return attendanceLogout(i);
