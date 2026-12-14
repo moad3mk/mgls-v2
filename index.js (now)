@@ -1217,7 +1217,7 @@ async function submitAppTag(i){
     allowedMentions:{parse:[]}
   });
 
-  pendingAppAnswers.delete(i.user.id);
+  pendingAppAnswers.delete(pendingAppKey(i.guildId,i.user.id));
   return i.editReply({content:"تم إرسال تقديمك بجميع الإجابات الستة، انتظر رد الإدارة."});
 }
 
@@ -2230,10 +2230,11 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
       if(id.startsWith("warn_cancel:"))return warningDecision(i,"cancel",id.slice(11));
 
       if(id==="application_continue"){
-        const p=pendingAppAnswers.get(i.user.id);
+        const key=pendingAppKey(i.guildId,i.user.id);
+        const p=pendingAppAnswers.get(key);
 
         if(!p||p.guildId!==i.guildId||Date.now()-p.createdAt>900000){
-          pendingAppAnswers.delete(i.user.id);
+          pendingAppAnswers.delete(key);
           return i.reply({
             content:"انتهت بيانات التقديم. اضغط تقديم إدارة وابدأ من جديد.",
             ephemeral:true
