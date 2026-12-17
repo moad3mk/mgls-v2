@@ -78,7 +78,8 @@ const DEFAULT_C = {
   ],
   normalTicketButton1Label:"شكوى على إداري", normalTicketButton1Emoji:"⚠️",
   normalTicketButton2Label:"دعم فني", normalTicketButton2Emoji:"🛠️",
-  normalTicketImage:""
+  normalTicketImage:"",
+  branchesPanel:""
 };
 
 const FILE="./data.json";
@@ -324,7 +325,8 @@ const CHANNEL_CONFIG_OPTIONS=[
   ["attendanceChannel","روم لوحة الحضور"],
   ["genderPanel","روم لوحة اختيار الجنس"],
   ["warningAnnouncement","روم إعلان التحذيرات"],
-  ["joinLeaveLog","روم لوقات الدخول والخروج"]
+  ["joinLeaveLog","روم لوقات الدخول والخروج"],
+  ["branchesPanel","روم لوحة فروعنا"]
 ];
 
 function configPanelRows(roleKey="dismissalCommandRoles",channelKey="ticket"){
@@ -374,6 +376,13 @@ function configPanelEmbed(){
 }
 async function sendConfigPanel(guild,channel){
   return channel.send({embeds:[configPanelEmbed()],components:configPanelRows()});
+}
+const BRANCHES=[{name:"سيرفر شوب",url:"https://discord.gg/p3Q6FhKQz"}];
+function branchesPanelPayload(){
+  const embed=new EmbedBuilder().setColor("#2B2D31").setTitle("فروعنا")
+    .setDescription("أهلاً بكم في فروع مجتمعنا.\n\nيمكنكم الضغط على الزر بالأسفل للاطلاع على الفروع المتاحة.")
+    .setFooter({text:"فروع مجتمعنا"});
+  return {embeds:[embed],components:[row(btn("branches_show","عرض فروعنا",ButtonStyle.Primary,"🌐"))]};
 }
 function normalTicketPanelPayload(){
   const embed=new EmbedBuilder().setColor(0x7c3aed).setTitle("🎫 مركز الدعم والشكاوى")
@@ -2220,6 +2229,8 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
           components:[row(btn("apply","تقديم إدارة",ButtonStyle.Success,"📨"))]});
       }else if(key==="tiktokPanel"){
         await sendTiktokPanel(channel);
+      }else if(key==="branchesPanel"){
+        await channel.send(branchesPanelPayload());
       }
       return i.update({embeds:[configPanelEmbed()],components:configPanelRows("dismissalCommandRoles",key)});
     }
@@ -2255,6 +2266,12 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
         return i.update({embeds:[configPanelEmbed()],components:configPanelRows()});
       }
 
+      if(id==="branches_show"){
+        const embed=new EmbedBuilder().setColor("#2B2D31").setTitle("فروعنا المتاحة")
+          .setDescription(BRANCHES.map((branch,index)=>"**"+(index+1)+" - "+branch.name+"**").join("\n\n"))
+          .setFooter({text:"اضغط على الزر للانضمام إلى الفرع"});
+        return i.reply({embeds:[embed],components:BRANCHES.map(branch=>row(new ButtonBuilder().setLabel(branch.name).setStyle(ButtonStyle.Link).setURL(branch.url))),ephemeral:true});
+      }
       if(id==="normal_ticket_edit_buttons")return i.showModal(normalTicketButtonSettingsModal());
       if(id==="normal_ticket_upload_image"){
         if(!manager(i.member))return i.reply({content:"هذا الإعداد للإدارة العليا فقط.",ephemeral:true});
