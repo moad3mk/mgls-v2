@@ -144,7 +144,7 @@ async function loadChannelOptions(){
    for(const id of ids){
    const el=$(id);if(!el)continue;const selected=String(config[id]||'');el.replaceChildren();
    const empty=document.createElement('option');empty.value='';empty.textContent='— اختار روم —';el.appendChild(empty);
-   for(const guild of(body.guilds||[])){
+   for(const guild of(body.guilds||[]).filter(g=>String(g.id)===String(selectedGuildId))){
     const group=document.createElement('optgroup');group.label=guild.name;
     for(const channel of(guild.channels||[])){
      const opt=document.createElement('option');opt.value=channel.id;opt.textContent='# '+channel.name+(channel.category?' • '+channel.category:'');group.appendChild(opt);
@@ -160,7 +160,7 @@ async function loadChannelOptions(){
   if(roleEl){
    const selectedRole=String(config.threadCreateRole||'');roleEl.replaceChildren();
    const emptyRole=document.createElement('option');emptyRole.value='';emptyRole.textContent='— اختار رتبة —';roleEl.appendChild(emptyRole);
-   for(const guild of(body.guilds||[])){
+   for(const guild of(body.guilds||[]).filter(g=>String(g.id)===String(selectedGuildId))){
     const group=document.createElement('optgroup');group.label=guild.name;
     for(const role of(guild.roles||[])){
      const opt=document.createElement('option');opt.value=role.id;opt.textContent='@ '+role.name;group.appendChild(opt);
@@ -175,7 +175,7 @@ async function loadChannelOptions(){
 }
 async function login(){const button=$('loginBtn');if(!sb){$('loginMsg').textContent='بيانات Supabase غير مضافة بعد.';return;}button.disabled=true;$('loginMsg').textContent='جارٍ فتح تسجيل الدخول بواسطة Discord...';try{const {data,error}=await sb.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.href.split('?')[0].split('#')[0],scopes:'identify',skipBrowserRedirect:true}});if(error)throw error;if(!data?.url)throw new Error('لم يرجع Discord رابط تسجيل الدخول.');location.assign(data.url);}catch(error){$('loginMsg').textContent='تعذر بدء تسجيل الدخول: '+(error.message||error);button.disabled=false;}}
 async function logout(){if(sb)await sb.auth.signOut();location.reload();}
-async function save(){if(!user||!sb)return;const {data:admin}=await sb.from('dashboard_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(!admin){alert('حسابك غير مخوّل للحفظ.');return;}const next={...config};fields.forEach(k=>{next[k]=readValue(k);});if(!selectedGuildId){alert('اختار السيرفر أولاً.');return;}const {error}=await sb.from('bot_settings').upsert({id:settingsRowId(),config:next,updated_at:new Date().toISOString()});if(error){alert('فشل الحفظ: '+error.message);return;}config=next;$('lastSaved').textContent=new Date().toLocaleTimeString('ar-LY');setStatus('تم الحفظ بنجاح');alert('تم حفظ الإعدادات في قاعدة البيانات. بعد ربط كود البوت بها ستُطبّق التغييرات تلقائياً.');}
+async function save(){if(!user||!sb)return;const {data:admin}=await sb.from('dashboard_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(!admin){alert('حسابك غير مخوّل للحفظ.');return;}const next={...config};fields.forEach(k=>{next[k]=readValue(k);});if(!selectedGuildId){alert('اختار السيرفر أولاً.');return;}const {error}=await sb.from('bot_settings').upsert({id:settingsRowId(),config:next,updated_at:new Date().toISOString()});if(error){alert('فشل الحفظ: '+error.message);return;}config=next;$('lastSaved').textContent=new Date().toLocaleTimeString('ar-LY');setStatus('تم الحفظ بنجاح');alert('تم حفظ إعدادات السيرفر المحدد بنجاح. سيطبّق البوت التغييرات تلقائياً.');}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('page-'+b.dataset.page).classList.add('active');$('crumb').textContent=b.textContent.trim();$('pageTitle').textContent=b.textContent.trim();}));
 document.querySelectorAll('[data-save]').forEach(b=>b.addEventListener('click',save));$('refreshChannels')?.addEventListener('click',loadChannelOptions);$('guildSelect')?.addEventListener('change',async()=>{selectedGuildId=$('guildSelect').value;guildData=null;try{await loadGuildSettings();await fetchGuildData();await loadChannelOptions();}catch(error){setStatus('تعذر تحميل السيرفر');console.error(error);}});$('loginBtn').addEventListener('click',login);$('logoutBtn').addEventListener('click',logout);$('logoutBtn2').addEventListener('click',logout);
 if(sb){sb.auth.onAuthStateChange((_event,session)=>{if(session){user=session.user;showDashboard();}});checkAccess();}
