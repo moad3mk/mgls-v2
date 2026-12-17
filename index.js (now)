@@ -379,11 +379,12 @@ async function sendConfigPanel(guild,channel){
   return channel.send({embeds:[configPanelEmbed()],components:configPanelRows()});
 }
 function branchesPanelPayload(){
-  const embed=new EmbedBuilder().setColor("#2B2D31").setTitle("فروعنا")
-    .setDescription("نرحب بكم في فروعنا ومجتمعاتنا، ونسعى دائماً لتقديم تجربة مميزة والتواصل معكم عبر فروعنا الرسمية.\n\nاضغط على الزر بالأسفل للتعرّف على فروعنا المتاحة.")
-    .setFooter({text:"فروع مجتمعنا"});
-  if(C.branchesImage)embed.setImage(C.branchesImage);
-  return {embeds:[embed],components:[row(btn("branches_show","عرض فروعنا",ButtonStyle.Primary,"🌐"))]};
+  const payload={
+    content:"**فروعنا**\\nنرحب بكم في فروعنا ومجتمعاتنا، ونسعى دائماً لتقديم تجربة مميزة والتواصل معكم عبر فروعنا الرسمية.\\n\\nاضغط على الزر بالأسفل للتعرّف على فروعنا المتاحة.",
+    components:[row(btn("branches_show","عرض فروعنا",ButtonStyle.Primary,"🌐"))]
+  };
+  if(C.branchesImage)payload.files=[C.branchesImage];
+  return payload;
 }
 function normalTicketPanelPayload(){
   const embed=new EmbedBuilder().setColor(0x7c3aed).setTitle("🎫 مركز الدعم والشكاوى")
