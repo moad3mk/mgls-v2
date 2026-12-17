@@ -379,7 +379,6 @@ function configPanelEmbed(){
 async function sendConfigPanel(guild,channel){
   return channel.send({embeds:[configPanelEmbed()],components:configPanelRows()});
 }
-const BRANCHES=[{name:"سيرفر شوب",url:"https://discord.gg/p3Q6FhKQz"}];
 function branchesPanelPayload(){
   const embed=new EmbedBuilder().setColor("#2B2D31").setTitle("فروعنا")
     .setDescription("نرحب بكم في فروعنا ومجتمعاتنا، ونسعى دائماً لتقديم تجربة مميزة والتواصل معكم عبر فروعنا الرسمية.\n\nاضغط على الزر بالأسفل للتعرّف على فروعنا المتاحة.")
@@ -2284,10 +2283,11 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
         return i.followUp({content:"تم حفظ صورة فروعنا ونشر اللوحة بالصورة الجديدة.",ephemeral:true});
       }
       if(id==="branches_show"){
-        const embed=new EmbedBuilder().setColor("#2B2D31").setTitle("فروعنا المتاحة")
-          .setDescription(BRANCHES.map((branch,index)=>"**"+(index+1)+" - "+branch.name+"**").join("\n\n"))
-          .setFooter({text:"اضغط على الزر للانضمام إلى الفرع"});
-        return i.reply({embeds:[embed],components:BRANCHES.map(branch=>row(new ButtonBuilder().setLabel(branch.name).setStyle(ButtonStyle.Link).setURL(branch.url))),ephemeral:true});
+        return i.reply({
+          content:"**فرع شوب**\nالفرع الوحيد المتاح حالياً: https://discord.gg/p3Q6FhKQz",
+          components:[row(new ButtonBuilder().setLabel("فرع شوب").setStyle(ButtonStyle.Link).setURL("https://discord.gg/p3Q6FhKQz"))],
+          ephemeral:true
+        });
       }
       if(id==="normal_ticket_edit_buttons")return i.showModal(normalTicketButtonSettingsModal());
       if(id==="normal_ticket_upload_image"){
