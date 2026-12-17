@@ -30,7 +30,7 @@
  <div class="sidebottom">مجلس الشيوخ v2<br>إدارة آمنة • تحديثات مباشرة</div>
 </aside>
 <main class="main">
- <header class="top"><div><div class="crumb">لوحة التحكم / <span id="crumb">الرئيسية</span></div><h1 id="pageTitle">مرحباً بك في لوحة التحكم</h1></div><div class="userbox"><div class="avatar">👤</div><span id="userLabel">Discord</span><button class="btn" id="logoutBtn">خروج</button></div></header>
+ <header class="top"><div><div class="crumb">لوحة التحكم / <span id="crumb">الرئيسية</span></div><h1 id="pageTitle">مرحباً بك في لوحة التحكم</h1></div><div class="userbox"><select id="guildSelect" style="max-width:220px;padding:9px;border-radius:10px;background:#171329;color:inherit;border:1px solid #514477"><option value="">اختار السيرفر</option></select><div class="avatar">👤</div><span id="userLabel">Discord</span><button class="btn" id="logoutBtn">خروج</button></div></header>
  <section class="page active" id="page-home">
   <div class="grid">
    <div class="card stat"><div class="label">حالة الاتصال</div><strong class="status"><i class="dot"></i> قاعدة البيانات</strong><small>متصل عند نجاح الإعداد</small></div>
@@ -82,7 +82,25 @@ const sb=(SUPABASE_URL.startsWith('https://')&&!SUPABASE_URL.includes('YOUR_'))?
 const $=id=>document.getElementById(id);
 const fields=['normalTicketClaimRoles','adminTicketClaimRoles','applicationDecisionRoles','acceptedRole','tiktokDecisionRoles','tiktokAcceptedRole','warningCommandRoles','dismissalCommandRoles','blacklistCommandRoles','dismissalKeepRoles','ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','genderPanel','threadChannel','threadCreateRole'];
 const defaults={threadChannel:'',threadCreateRole:'',normalTicketClaimRoles:['1573739553859313754'],adminTicketClaimRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],warningCommandRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],dismissalCommandRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],blacklistCommandRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],warningDecisionRoles:['1572711139312140420','1572711079555891250','1525782623941558373'],managers:['1573647208329248891','1525782623941558373'],staff:['1572711098074013887'],attendanceRoles:['1572711098074013887','1573739553859313754','1573647208329248891','1525782623941558373','1572711139312140420','1572711079555891250','1576349155868020867'],warningRoles:['1576199874217771158','1576199926310768650','1576199964630061228'],dismissalKeepRoles:['1574842647741341924','1573071505523482685','1574842690523111434'],blacklistRole:'1577357249129619566',ticket:'1572379773789802516',apps:'1572379768522014770',applicationsInbox:'1572379769780314123',adminTicket:'1576015693927686185',attendanceChannel:'1578294201819594904',suggestions:'1576617844337279036',tiktokInbox:'1576625003527413881',genderPanel:'1576282837458358332',tiktokPanel:'1576624836170481724',warningAnnouncement:'1572379819792933025',joinLeaveLog:'1573315813383864371',applicationDecisionRoles:[],acceptedRole:'1573739553859313754',tiktokDecisionRoles:['1525782623941558373','1572711079555891250','1572711139312140420'],tiktokAcceptedRole:'1576603722610507776',threadWriteRoles:['1572711139312140420','1572711079555891250','1525782623941558373','1576349155868020867'],staffTicketRoles:[]};
-let config={...defaults},user=null;
+let config={...defaults},user=null,availableGuilds=[],guildData=null,selectedGuildId='',legacyGuildId='';
+function settingsRowId(){return selectedGuildId===legacyGuildId?'main':selectedGuildId;}
+async function fetchGuildData(){
+ const {data:{session}}=await sb.auth.getSession();if(!session)throw new Error('انتهت جلسة تسجيل الدخول.');
+ const response=await fetch(BOT_API_URL.replace(/\/$/,'')+'/api/channels',{headers:{Authorization:'Bearer '+session.access_token}});
+ const raw=await response.text();let body={};try{body=raw?JSON.parse(raw):{};}catch{throw new Error('استجابة غير مفهومة من خادم البوت.');}
+ if(!response.ok)throw new Error(body.error||('خادم البوت رجّع HTTP '+response.status));
+ if(!Array.isArray(body.guilds)||!body.guilds.length)throw new Error('البوت غير موجود في أي سيرفر.');
+ guildData=body;availableGuilds=body.guilds;legacyGuildId=String(body.legacyGuildId||'');return body;
+}
+async function loadGuildSettings(){
+ if(!selectedGuildId){config={...defaults};loadForm();setStatus('اختار سيرفر');return;}
+ const rowId=settingsRowId();
+ const {data,error}=await sb.from('bot_settings').select('config,updated_at').eq('id',rowId).maybeSingle();
+ if(error){setStatus('تعذر تحميل الإعدادات');console.error(error);return;}
+ config={...defaults,...(data?.config||{})};loadForm();
+ $('lastSaved').textContent=data?.updated_at?new Date(data.updated_at).toLocaleTimeString('ar-LY'):'—';
+ setStatus(data?'إعدادات هذا السيرفر':'إعدادات افتراضية لهذا السيرفر');
+}
 function parseValue(v){return v.includes('\n')?v.split(/\s+/).filter(Boolean):v.trim();}
 function putValue(k,v){const el=$(k);if(!el)return;el.value=Array.isArray(v)?v.join('\n'):(v??'');}
 function readValue(k){const el=$(k);if(!el)return null;const v=el.value.trim();if(['ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','tiktokInbox','genderPanel','tiktokPanel','warningAnnouncement','joinLeaveLog','blacklistRole','threadChannel','threadCreateRole'].includes(k))return v;return v.split(/\s+/).filter(Boolean);}
@@ -103,27 +121,27 @@ async function showDashboard(){
   $('channelsMsg').textContent='الرومات لا تُحمّل لأن حساب Discord الحالي غير مضاف لقائمة المدراء.';
   return;
  }
- const {data,error}=await sb.from('bot_settings').select('config,updated_at').eq('id','main').maybeSingle();
- if(error){setStatus('تعذر تحميل الإعدادات');console.error(error);return;}
- if(data?.config)config={...defaults,...data.config};
- loadForm();$('lastSaved').textContent=data?.updated_at?new Date(data.updated_at).toLocaleTimeString('ar-LY'):'—';
- setStatus(data?'تم التحميل':'إعدادات افتراضية');
- $('accountInfo').textContent='تم التحقق من صلاحية حسابك. يمكنك تعديل إعدادات البوت.';
- await loadChannelOptions();
+ try{
+  await fetchGuildData();
+  const select=$('guildSelect');select.replaceChildren();
+  const empty=document.createElement('option');empty.value='';empty.textContent='— اختار السيرفر —';select.appendChild(empty);
+  for(const guild of availableGuilds){const opt=document.createElement('option');opt.value=guild.id;opt.textContent=guild.name;select.appendChild(opt);}
+  selectedGuildId=availableGuilds[0]?.id||'';select.value=selectedGuildId;
+  await loadGuildSettings();
+  $('accountInfo').textContent='تم التحقق من صلاحية حسابك. اختار السيرفر لتعديل إعداداته بشكل مستقل.';
+  await loadChannelOptions();
+ }catch(error){$('accountInfo').textContent='تعذر تحميل السيرفرات: '+error.message;setStatus('تعذر تحميل السيرفرات');console.error(error);}
 }
 async function loadChannelOptions(){
- const ids=['ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','tiktokInbox','genderPanel','tiktokPanel','warningAnnouncement','joinLeaveLog','threadChannel'];
- if(!BOT_API_URL||BOT_API_URL.includes('YOUR-BOT-HOST-DOMAIN')){
-  ids.forEach(id=>{const el=$(id);if(el)el.innerHTML='<option value="">اربط رابط API الخاص بالبوت أولاً</option>';});
-  $('channelsMsg').textContent='يلزم رابط الاستضافة الذي يعمل عليه البوت حتى تجلب اللوحة رومات Discord.';return;
- }
- try{
-  const {data:{session}}=await sb.auth.getSession();if(!session)throw new Error('انتهت جلسة تسجيل الدخول.');
-  const response=await fetch(BOT_API_URL.replace(/\/$/,'')+'/api/channels',{headers:{Authorization:'Bearer '+session.access_token}});
-  const raw=await response.text();let body={};try{body=raw?JSON.parse(raw):{};}catch{throw new Error('استجابة غير مفهومة من خادم البوت (HTTP '+response.status+'). تأكد أن البوت يعمل وأن رابط API صحيح.');}
-  if(!response.ok)throw new Error(body.error||('خادم البوت رجّع HTTP '+response.status));
-  if(!Array.isArray(body.guilds)||!body.guilds.length)throw new Error('البوت متصل لكن لم يرجّع أي سيرفر. تأكد أن البوت داخل السيرفر المطلوب.');
-  for(const id of ids){
+  const ids=['ticket','apps','applicationsInbox','adminTicket','attendanceChannel','suggestions','tiktokInbox','genderPanel','tiktokPanel','warningAnnouncement','joinLeaveLog','threadChannel'];
+  if(!BOT_API_URL||BOT_API_URL.includes('YOUR-BOT-HOST-DOMAIN')){
+   ids.forEach(id=>{const el=$(id);if(el)el.innerHTML='<option value="">اربط رابط API الخاص بالبوت أولاً</option>';});
+   $('channelsMsg').textContent='يلزم رابط الاستضافة الذي يعمل عليه البوت حتى تجلب اللوحة رومات Discord.';return;
+  }
+  try{
+   if(!guildData)await fetchGuildData();
+   const body=guildData;
+   for(const id of ids){
    const el=$(id);if(!el)continue;const selected=String(config[id]||'');el.replaceChildren();
    const empty=document.createElement('option');empty.value='';empty.textContent='— اختار روم —';el.appendChild(empty);
    for(const guild of(body.guilds||[])){
@@ -157,8 +175,8 @@ async function loadChannelOptions(){
 }
 async function login(){const button=$('loginBtn');if(!sb){$('loginMsg').textContent='بيانات Supabase غير مضافة بعد.';return;}button.disabled=true;$('loginMsg').textContent='جارٍ فتح تسجيل الدخول بواسطة Discord...';try{const {data,error}=await sb.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.href.split('?')[0].split('#')[0],scopes:'identify',skipBrowserRedirect:true}});if(error)throw error;if(!data?.url)throw new Error('لم يرجع Discord رابط تسجيل الدخول.');location.assign(data.url);}catch(error){$('loginMsg').textContent='تعذر بدء تسجيل الدخول: '+(error.message||error);button.disabled=false;}}
 async function logout(){if(sb)await sb.auth.signOut();location.reload();}
-async function save(){if(!user||!sb)return;const {data:admin}=await sb.from('dashboard_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(!admin){alert('حسابك غير مخوّل للحفظ.');return;}const next={...config};fields.forEach(k=>{next[k]=readValue(k);});const {error}=await sb.from('bot_settings').upsert({id:'main',config:next,updated_at:new Date().toISOString()});if(error){alert('فشل الحفظ: '+error.message);return;}config=next;$('lastSaved').textContent=new Date().toLocaleTimeString('ar-LY');setStatus('تم الحفظ بنجاح');alert('تم حفظ الإعدادات في قاعدة البيانات. بعد ربط كود البوت بها ستُطبّق التغييرات تلقائياً.');}
+async function save(){if(!user||!sb)return;const {data:admin}=await sb.from('dashboard_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(!admin){alert('حسابك غير مخوّل للحفظ.');return;}const next={...config};fields.forEach(k=>{next[k]=readValue(k);});if(!selectedGuildId){alert('اختار السيرفر أولاً.');return;}const {error}=await sb.from('bot_settings').upsert({id:settingsRowId(),config:next,updated_at:new Date().toISOString()});if(error){alert('فشل الحفظ: '+error.message);return;}config=next;$('lastSaved').textContent=new Date().toLocaleTimeString('ar-LY');setStatus('تم الحفظ بنجاح');alert('تم حفظ الإعدادات في قاعدة البيانات. بعد ربط كود البوت بها ستُطبّق التغييرات تلقائياً.');}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('page-'+b.dataset.page).classList.add('active');$('crumb').textContent=b.textContent.trim();$('pageTitle').textContent=b.textContent.trim();}));
-document.querySelectorAll('[data-save]').forEach(b=>b.addEventListener('click',save));$('refreshChannels')?.addEventListener('click',loadChannelOptions);$('loginBtn').addEventListener('click',login);$('logoutBtn').addEventListener('click',logout);$('logoutBtn2').addEventListener('click',logout);
+document.querySelectorAll('[data-save]').forEach(b=>b.addEventListener('click',save));$('refreshChannels')?.addEventListener('click',loadChannelOptions);$('guildSelect')?.addEventListener('change',async()=>{selectedGuildId=$('guildSelect').value;guildData=null;try{await loadGuildSettings();await fetchGuildData();await loadChannelOptions();}catch(error){setStatus('تعذر تحميل السيرفر');console.error(error);}});$('loginBtn').addEventListener('click',login);$('logoutBtn').addEventListener('click',logout);$('logoutBtn2').addEventListener('click',logout);
 if(sb){sb.auth.onAuthStateChange((_event,session)=>{if(session){user=session.user;showDashboard();}});checkAccess();}
 </script></body></html>
