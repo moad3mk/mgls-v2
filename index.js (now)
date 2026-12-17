@@ -79,7 +79,8 @@ const DEFAULT_C = {
   normalTicketButton1Label:"شكوى على إداري", normalTicketButton1Emoji:"⚠️",
   normalTicketButton2Label:"دعم فني", normalTicketButton2Emoji:"🛠️",
   normalTicketImage:"",
-  branchesPanel:""
+  branchesPanel:"",
+  branchesImage:""
 };
 
 const FILE="./data.json";
@@ -358,7 +359,8 @@ function configPanelRows(roleKey="dismissalCommandRoles",channelKey="ticket"){
       btn("cfg_clear_roles:"+roleKey,"مسح رتب الإعداد",ButtonStyle.Secondary,"🧹"),
       btn("cfg_refresh","تحديث اللوحة",ButtonStyle.Secondary,"🔄"),
       btn("cfg_normal_ticket_options","إعدادات التكت العادي",ButtonStyle.Primary,"🎫")
-    )
+    ),
+    new ActionRowBuilder().addComponents(btn("cfg_branches_options","إعدادات فروعنا",ButtonStyle.Primary,"🌐"))
   ];
 }
 function configPanelEmbed(){
@@ -2252,6 +2254,7 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
       if(id.startsWith("cfg_")){
         if(!manager(i.member))return i.reply({content:"لوحة الإعدادات للإدارة العليا فقط.",ephemeral:true});
         if(id==="cfg_normal_ticket_options")return i.reply({content:"إعدادات لوحة التكت العادي:",components:[row(btn("normal_ticket_edit_buttons","تعديل الزرين",ButtonStyle.Primary,"✏️"),btn("normal_ticket_upload_image","رفع صورة",ButtonStyle.Success,"🖼️"))],ephemeral:true});
+        if(id==="cfg_branches_options")return i.reply({content:"إعدادات لوحة فروعنا:",components:[row(btn("branches_upload_image","رفع صورة اللوحة",ButtonStyle.Success,"🖼️"))],ephemeral:true});
         if(id==="cfg_toggle_admin")setApplicationsOpen(!isApplicationsOpen());
         else if(id==="cfg_toggle_tiktok")setTiktokApplicationsOpen(!isTiktokApplicationsOpen());
         else if(id.startsWith("cfg_clear_roles:")){
@@ -2267,6 +2270,19 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
         return i.update({embeds:[configPanelEmbed()],components:configPanelRows()});
       }
 
+      if(id==="branches_upload_image"){
+        if(!manager(i.member))return i.reply({content:"هذا الإعداد للإدارة العليا فقط.",ephemeral:true});
+        if(!i.channel||typeof i.channel.awaitMessages!=="function")return i.reply({content:"افتح إعدادات الإدارة داخل روم نصي ثم جرّب رفع الصورة.",ephemeral:true});
+        await i.reply({content:"ارسل صورة لوحة فروعنا هنا كرسالة في نفس الروم خلال دقيقتين.",ephemeral:true});
+        const collected=await i.channel.awaitMessages({filter:m=>m.author.id===i.user.id&&m.attachments.size>0,time:120000,max:1}).catch(()=>null);
+        const uploaded=collected?.first()?.attachments?.first();
+        if(!uploaded||!(uploaded.contentType||"").startsWith("image/"))return i.followUp({content:"ما وصلتش صورة صالحة. جرّب من جديد واضغط رفع صورة اللوحة.",ephemeral:true});
+        C.branchesImage=uploaded.url;
+        save();
+        const target=await fetchGuildTextChannel(i.guild,C.branchesPanel);
+        if(target)await target.send(branchesPanelPayload()).catch(err=>console.error("Refresh branches panel:",err.message));
+        return i.followUp({content:"تم حفظ صورة فروعنا ونشر اللوحة بالصورة الجديدة.",ephemeral:true});
+      }
       if(id==="branches_show"){
         const embed=new EmbedBuilder().setColor("#2B2D31").setTitle("فروعنا المتاحة")
           .setDescription(BRANCHES.map((branch,index)=>"**"+(index+1)+" - "+branch.name+"**").join("\n\n"))
