@@ -357,10 +357,9 @@ function configPanelRows(roleKey="dismissalCommandRoles",channelKey="ticket"){
       btn("cfg_toggle_admin",isApplicationsOpen()?"إغلاق تقديم الإدارة":"فتح تقديم الإدارة",isApplicationsOpen()?ButtonStyle.Danger:ButtonStyle.Success,"📝"),
       btn("cfg_toggle_tiktok",isTiktokApplicationsOpen()?"إغلاق تقديم تيك توك":"فتح تقديم تيك توك",isTiktokApplicationsOpen()?ButtonStyle.Danger:ButtonStyle.Success,"📱"),
       btn("cfg_clear_roles:"+roleKey,"مسح رتب الإعداد",ButtonStyle.Secondary,"🧹"),
-      btn("cfg_refresh","تحديث اللوحة",ButtonStyle.Secondary,"🔄"),
-      btn("cfg_normal_ticket_options","إعدادات التكت العادي",ButtonStyle.Primary,"🎫")
-    ),
-    new ActionRowBuilder().addComponents(btn("cfg_branches_options","إعدادات فروعنا",ButtonStyle.Primary,"🌐"))
+      btn("cfg_normal_ticket_options","إعدادات التكت العادي",ButtonStyle.Primary,"🎫"),
+      btn("cfg_branches_options","إعدادات فروعنا",ButtonStyle.Primary,"🌐")
+    )
   ];
 }
 function configPanelEmbed(){
