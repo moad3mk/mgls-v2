@@ -380,8 +380,9 @@ async function sendConfigPanel(guild,channel){
 const BRANCHES=[{name:"سيرفر شوب",url:"https://discord.gg/p3Q6FhKQz"}];
 function branchesPanelPayload(){
   const embed=new EmbedBuilder().setColor("#2B2D31").setTitle("فروعنا")
-    .setDescription("أهلاً بكم في فروع مجتمعنا.\n\nيمكنكم الضغط على الزر بالأسفل للاطلاع على الفروع المتاحة.")
+    .setDescription("نرحب بكم في فروعنا ومجتمعاتنا، ونسعى دائماً لتقديم تجربة مميزة والتواصل معكم عبر فروعنا الرسمية.\n\nاضغط على الزر بالأسفل للتعرّف على فروعنا المتاحة.")
     .setFooter({text:"فروع مجتمعنا"});
+  if(C.branchesImage)embed.setImage(C.branchesImage);
   return {embeds:[embed],components:[row(btn("branches_show","عرض فروعنا",ButtonStyle.Primary,"🌐"))]};
 }
 function normalTicketPanelPayload(){
