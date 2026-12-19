@@ -2019,7 +2019,6 @@ client.once("clientReady",async()=>{
         if(contest.guildId!==guild.id||contest.ended)continue;
         const remaining=contest.endsAt-Date.now();
         if(remaining<=0){
-          contest.ended=true;
           await refreshCompetition(guild.id,contest.id).catch(err=>console.error("Competition expiry restore error:",err));
         }else{
           setTimeout(()=>refreshCompetition(guild.id,contest.id).catch(err=>console.error("Competition timer error:",err)),remaining);
