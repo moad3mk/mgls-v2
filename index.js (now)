@@ -80,7 +80,10 @@ const DEFAULT_C = {
   normalTicketButton2Label:"دعم فني", normalTicketButton2Emoji:"🛠️",
   normalTicketImage:"",
   branchesPanel:"",
-  branchesImage:""
+  branchesImage:"",
+  competitionPanel:"",
+  competitionInbox:"",
+  competitionCommandRoles:[]
 };
 
 const FILE="./data.json";
@@ -90,7 +93,7 @@ try { db={...db,...JSON.parse(fs.readFileSync(FILE,"utf8"))}; } catch {}
 for (const key of [
   "tickets","votes","entries","contests","globalVotes","adminWarnings",
   "warningDecisions","suggestions","suggestionCooldowns",
-  "tiktokApplications","inviteTracking"
+  "tiktokApplications","inviteTracking","competitions"
 ]) db[key] ||= {};
 
 db.suggestionPanelMessageId ||= null;
@@ -114,7 +117,7 @@ const { AsyncLocalStorage } = require("node:async_hooks");
 const guildContext = new AsyncLocalStorage();
 
 const LEGACY_GUILD_ID=String(process.env.GUILD_ID||"1355351573861236736");
-const GUILD_DATA_KEYS=["tickets","votes","entries","contests","globalVotes","adminWarnings","warningDecisions","suggestions","suggestionCooldowns","tiktokApplications","inviteTracking","attendance","attendancePanelMessageId","suggestionPanelMessageId","tiktokPanelMessageId","tiktokApplicationsOpen","controlSettings","applicationsOpen"];
+const GUILD_DATA_KEYS=["tickets","votes","entries","contests","globalVotes","adminWarnings","warningDecisions","suggestions","suggestionCooldowns","tiktokApplications","inviteTracking","attendance","attendancePanelMessageId","suggestionPanelMessageId","tiktokPanelMessageId","tiktokApplicationsOpen","controlSettings","applicationsOpen","competitions"];
 db.guildData ||= {};
 db.guildSettings ||= {};
 db.guildData[LEGACY_GUILD_ID] ||= {};
@@ -206,6 +209,7 @@ const client=new Client({intents:[
 
 const inviteUses=new Map();
 const pendingAppAnswers=new Map();
+const pendingCompetitionSetup=new Map();
 const pendingAppKey=(guildId,userId)=>String(guildId)+":"+String(userId);
 
 async function cacheGuildInvites(guild){
@@ -231,6 +235,7 @@ const cmd=[
   new SlashCommandBuilder().setName("setup-panels").setDescription("إرسال لوحات التكت والتقديم"),
   new SlashCommandBuilder().setName("applications").setDescription("التحكم في فتح وإيقاف تقديم الإدارة"),
   new SlashCommandBuilder().setName("إعدادات-الإدارة").setDescription("إرسال لوحة إعدادات الرتب والقنوات في نفس الروم"),
+  new SlashCommandBuilder().setName("مسابقة").setDescription("إنشاء مسابقة جديدة"),
 
   new SlashCommandBuilder()
     .setName("ثريد")
@@ -308,7 +313,8 @@ const ROLE_CONFIG_OPTIONS=[
   ["threadCreateRole","رتبة أمر ثريد"],
   ["applicationDecisionRoles","رتب قبول ورفض تقديم الإدارة"],
   ["tiktokDecisionRoles","رتب قبول ورفض تقديم تيك توك"],
-  ["attendanceRegisterRoles","رتب تسجيل الحضور والانصراف"]
+  ["attendanceRegisterRoles","رتب تسجيل الحضور والانصراف"],
+  ["competitionCommandRoles","رتب أمر مسابقة"]
 ];
 const CHANNEL_CONFIG_OPTIONS=[
   ["ticket","روم لوحة التكت العادي"],
@@ -327,7 +333,9 @@ const CHANNEL_CONFIG_OPTIONS=[
   ["genderPanel","روم لوحة اختيار الجنس"],
   ["warningAnnouncement","روم إعلان التحذيرات"],
   ["joinLeaveLog","روم لوقات الدخول والخروج"],
-  ["branchesPanel","روم لوحة فروعنا"]
+  ["branchesPanel","روم لوحة فروعنا"],
+  ["competitionPanel","روم إرسال لوحة المسابقة"],
+  ["competitionInbox","روم استقبال معلومات المسابقة"]
 ];
 
 function configPanelRows(roleKey="dismissalCommandRoles",channelKey="ticket"){
@@ -361,6 +369,49 @@ function configPanelRows(roleKey="dismissalCommandRoles",channelKey="ticket"){
       btn("cfg_branches_options","إعدادات فروعنا",ButtonStyle.Primary,"🌐")
     )
   ];
+}
+
+function competitionEmbed(contest){
+  const remaining=Math.max(0,contest.endsAt-Date.now());
+  const participants=contest.participants||[];
+  const names=participants.length?participants.map((p,n)=>`**${n+1}.** ${p.discordName} — ${p.name}`).join("\\n"):"لا يوجد مشاركون حتى الآن.";
+  return new EmbedBuilder().setColor(0x7c3aed).setTitle("🏆 مسابقة")
+    .setDescription(`**وصف المسابقة:**\\n${contest.description}\\n\\n**المدة:** <t:${Math.floor(contest.endsAt/1000)}:R>\\n**تنتهي:** <t:${Math.floor(contest.endsAt/1000)}:F>\\n**الوقت المتبقي:** <t:${Math.floor(contest.endsAt/1000)}:R>\\n**عدد المشاركين:** ${participants.length}\\n\\n**المشاركون:**\\n${names}`)
+    .setFooter({text:remaining>0?"اضغط دخول مسابقة وسجّل بياناتك":"انتهت المسابقة"}).setTimestamp();
+}
+async function refreshCompetition(guildId,contestId){
+  return guildContext.run(guildId,async()=>{
+    const contest=db.competitions?.[contestId];
+    if(!contest||contest.ended)return;
+    if(Date.now()>=contest.endsAt)contest.ended=true;
+    const channel=await fetchGuildTextChannel(client.guilds.cache.get(guildId),contest.channelId);
+    if(!channel)return;
+    const message=await channel.messages.fetch(contest.messageId).catch(()=>null);
+    if(message)await message.edit({embeds:[competitionEmbed(contest)],components:[row(btn("competition_join:"+contestId,"دخول مسابقة",ButtonStyle.Success,"🏆").setDisabled(contest.ended))]}).catch(console.error);
+    save();
+  });
+}
+async function publishCompetition(guildId,userId){
+  return guildContext.run(guildId,async()=>{
+    const pending=pendingCompetitionSetup.get(guildId+":"+userId);
+    if(!pending?.description||!pending?.durationMs)return false;
+    const channel=await fetchGuildTextChannel(client.guilds.cache.get(guildId),C.competitionPanel);
+    const inbox=await fetchGuildTextChannel(client.guilds.cache.get(guildId),C.competitionInbox);
+    if(!channel||!inbox)throw new Error("حدد روم إرسال لوحة المسابقة وروم استقبال معلومات المسابقة من إعدادات الإدارة.");
+    const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    const contest={id,guildId,ownerId:userId,channelId:channel.id,inboxId:inbox.id,description:pending.description,createdAt:Date.now(),endsAt:Date.now()+pending.durationMs,participants:[],ended:false,messageId:null};
+    db.competitions ||= {};
+    db.competitions[id]=contest;
+    const message=await channel.send({embeds:[competitionEmbed(contest)],components:[row(btn("competition_join:"+id,"دخول مسابقة",ButtonStyle.Success,"🏆"))]});
+    contest.messageId=message.id;
+    save();
+    pendingCompetitionSetup.delete(guildId+":"+userId);
+    setTimeout(()=>refreshCompetition(guildId,id).catch(console.error),pending.durationMs);
+    return message.url;
+  });
+}
+function competitionSetupButtons(guildId){
+  return [row(btn("competition_set_description:"+guildId,"وصف مسابقة",ButtonStyle.Primary,"📝"),btn("competition_set_duration:"+guildId,"مدة مسابقة",ButtonStyle.Success,"⏱️"))];
 }
 function configPanelEmbed(){
   const roleLines=ROLE_CONFIG_OPTIONS.map(([key,label])=>{
@@ -1978,6 +2029,16 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
   try{
     if(i.isChatInputCommand()){
 
+      if(i.commandName==="مسابقة"){
+        if(!i.guild)return i.reply({content:"استخدم الأمر داخل السيرفر.",ephemeral:true});
+        if(!hasAnyRole(i.member,C.competitionCommandRoles))return i.reply({content:"ما عندكش صلاحية استخدام أمر المسابقة. الرتب المسموحة تحددها الإدارة من لوحة الإعدادات.",ephemeral:true});
+        const dm=await i.user.createDM().catch(()=>null);
+        if(!dm)return i.reply({content:"ماقدرتش نرسل لك رسالة خاصة. افتح الخاص مع البوت وجرب مرة ثانية.",ephemeral:true});
+        pendingCompetitionSetup.set(i.guildId+":"+i.user.id,{});
+        await dm.send({content:"🏆 **إعداد مسابقة جديدة**\\nاختار وصف المسابقة ومدة المسابقة من الزرين بالأسفل. بعد ما تكمل الاثنين، بتنزل اللوحة تلقائياً في الروم المحدد.",components:competitionSetupButtons(i.guildId)});
+        return i.reply({content:"بعثت لك رسالة خاصة لإعداد المسابقة.",ephemeral:true});
+      }
+
       if(i.commandName==="إعدادات-الإدارة"){
         if(!manager(i.member))return i.reply({content:"لوحة الإعدادات مخصصة للإدارة العليا فقط.",ephemeral:true});
         const channel=i.channel;
@@ -2282,6 +2343,23 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
         if(target)await target.send(branchesPanelPayload()).catch(err=>console.error("Refresh branches panel:",err.message));
         return i.followUp({content:"تم حفظ صورة فروعنا ونشر اللوحة بالصورة الجديدة.",ephemeral:true});
       }
+      if(id.startsWith("competition_set_description:")){
+        const guildId=id.split(":")[1];
+        if(!pendingCompetitionSetup.has(guildId+":"+i.user.id))return i.reply({content:"ابدأ من جديد باستخدام أمر /مسابقة داخل السيرفر.",ephemeral:true});
+        return i.showModal(modal("competition_description:"+guildId,"وصف المسابقة",[[ "description","اكتب وصف المسابقة",TextInputStyle.Paragraph ]]));
+      }
+      if(id.startsWith("competition_set_duration:")){
+        const guildId=id.split(":")[1];
+        if(!pendingCompetitionSetup.has(guildId+":"+i.user.id))return i.reply({content:"ابدأ من جديد باستخدام أمر /مسابقة داخل السيرفر.",ephemeral:true});
+        return i.showModal(modal("competition_duration:"+guildId,"مدة المسابقة",[[ "duration","المدة مثال: 2h أو 30m أو 1d",TextInputStyle.Short ]]));
+      }
+      if(id.startsWith("competition_join:")){
+        const contestId=id.slice("competition_join:".length);
+        const contest=db.competitions?.[contestId];
+        if(!contest||contest.guildId!==i.guildId||contest.ended||Date.now()>=contest.endsAt)return i.reply({content:"المسابقة انتهت أو غير موجودة.",ephemeral:true});
+        if(contest.participants.some(p=>p.userId===i.user.id))return i.reply({content:"أنت مسجل في المسابقة بالفعل.",ephemeral:true});
+        return i.showModal(modal("competition_entry:"+contestId,"دخول المسابقة",[[ "player_name","اسمك",TextInputStyle.Short ],[ "game_id","يوزر أو ID حقك في اللعبة",TextInputStyle.Short ]]));
+      }
       if(id==="branches_show"){
         return i.reply({
           content:"**فرع شوب**\nالفرع الوحيد المتاح حالياً: https://discord.gg/p3Q6FhKQz",
@@ -2412,6 +2490,55 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
     }
 
     if(i.isModalSubmit()){
+      if(i.customId.startsWith("competition_description:")){
+        const guildId=i.customId.split(":")[1];
+        const key=guildId+":"+i.user.id;
+        const pending=pendingCompetitionSetup.get(key);
+        if(!pending)return i.reply({content:"انتهت جلسة إعداد المسابقة. استخدم /مسابقة من جديد.",ephemeral:true});
+        pending.description=i.fields.getTextInputValue("description").trim();
+        pendingCompetitionSetup.set(key,pending);
+        const complete=pending.description&&pending.durationMs;
+        if(complete){
+          await i.reply({content:"تم حفظ الوصف والمدة، جاري نشر لوحة المسابقة...",ephemeral:true});
+          const url=await publishCompetition(guildId,i.user.id);
+          return i.followUp({content:"تم نشر المسابقة: "+url,ephemeral:true});
+        }
+        return i.reply({content:"تم حفظ وصف المسابقة. ارجع للرسالة الخاصة واضغط مدة مسابقة.",ephemeral:true});
+      }
+      if(i.customId.startsWith("competition_duration:")){
+        const guildId=i.customId.split(":")[1];
+        const key=guildId+":"+i.user.id;
+        const pending=pendingCompetitionSetup.get(key);
+        if(!pending)return i.reply({content:"انتهت جلسة إعداد المسابقة. استخدم /مسابقة من جديد.",ephemeral:true});
+        const raw=i.fields.getTextInputValue("duration").trim().toLowerCase();
+        const match=raw.match(/^(\\d+)\\s*(m|min|د|دقيقة|h|hr|ساعة|d|day|يوم)$/i);
+        if(!match||Number(match[1])<1)return i.reply({content:"اكتب مدة صحيحة مثل 30m أو 2h أو 1d.",ephemeral:true});
+        const unit=match[2].toLowerCase();
+        const factor=["m","min","د","دقيقة"].includes(unit)?60000:["h","hr","ساعة"].includes(unit)?3600000:86400000;
+        pending.durationMs=Number(match[1])*factor;
+        if(pending.durationMs>30*86400000)return i.reply({content:"أقصى مدة للمسابقة 30 يوم.",ephemeral:true});
+        pendingCompetitionSetup.set(key,pending);
+        if(pending.description){
+          await i.reply({content:"تم حفظ المدة والوصف، جاري نشر لوحة المسابقة...",ephemeral:true});
+          const url=await publishCompetition(guildId,i.user.id);
+          return i.followUp({content:"تم نشر المسابقة: "+url,ephemeral:true});
+        }
+        return i.reply({content:"تم حفظ مدة المسابقة. ارجع للرسالة الخاصة واضغط وصف مسابقة.",ephemeral:true});
+      }
+      if(i.customId.startsWith("competition_entry:")){
+        const contestId=i.customId.slice("competition_entry:".length);
+        const contest=db.competitions?.[contestId];
+        if(!contest||contest.guildId!==i.guildId||contest.ended||Date.now()>=contest.endsAt)return i.reply({content:"المسابقة انتهت أو غير موجودة.",ephemeral:true});
+        if(contest.participants.some(p=>p.userId===i.user.id))return i.reply({content:"أنت مسجل في المسابقة بالفعل.",ephemeral:true});
+        const name=i.fields.getTextInputValue("player_name").trim();
+        const gameId=i.fields.getTextInputValue("game_id").trim();
+        contest.participants.push({userId:i.user.id,discordName:i.user.tag,name,gameId,joinedAt:Date.now()});
+        save();
+        const inbox=await fetchGuildTextChannel(i.guild,contest.inboxId);
+        if(inbox)await inbox.send({embeds:[new EmbedBuilder().setColor(0x22c55e).setTitle("📥 تسجيل مشارك في مسابقة").setDescription("**المسابقة:** "+contest.description+"\\n**العضو:** <@"+i.user.id+">\\n**اسم المشارك:** "+name+"\\n**يوزر أو ID اللعبة:** `"+gameId+"`\\n**Discord:** `"+i.user.tag+"`").setTimestamp()],allowedMentions:{users:[i.user.id]}});
+        await refreshCompetition(i.guildId,contestId);
+        return i.reply({content:"تم تسجيلك في المسابقة بنجاح 🏆",ephemeral:true});
+      }
       if(i.customId==="suggestion_form")return submitSuggestion(i);
       if(i.customId==="tiktok_application_form")return submitTiktokApp(i);
 
