@@ -2015,6 +2015,16 @@ client.once("clientReady",async()=>{
       await ensureTiktokPanel().catch(err=>console.error("Tiktok panel startup error in "+guild.name+":",err));
       await ensureAttendancePanel().catch(err=>console.error("Attendance panel startup error in "+guild.name+":",err));
       setInterval(()=>guildContext.run(guild.id,()=>updateAttendancePanel().catch(err=>console.error("Attendance refresh error in "+guild.name+":",err))),60000);
+      for(const contest of Object.values(db.competitions||{})){
+        if(contest.guildId!==guild.id||contest.ended)continue;
+        const remaining=contest.endsAt-Date.now();
+        if(remaining<=0){
+          contest.ended=true;
+          await refreshCompetition(guild.id,contest.id).catch(err=>console.error("Competition expiry restore error:",err));
+        }else{
+          setTimeout(()=>refreshCompetition(guild.id,contest.id).catch(err=>console.error("Competition timer error:",err)),remaining);
+        }
+      }
     });
   }
   save();
