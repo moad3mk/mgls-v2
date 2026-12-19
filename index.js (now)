@@ -374,9 +374,9 @@ function configPanelRows(roleKey="dismissalCommandRoles",channelKey="ticket"){
 function competitionEmbed(contest){
   const remaining=Math.max(0,contest.endsAt-Date.now());
   const participants=contest.participants||[];
-  const names=participants.length?participants.map((p,n)=>`**${n+1}.** ${p.discordName} — ${p.name}`).join("\\n"):"لا يوجد مشاركون حتى الآن.";
+  const names=participants.length?participants.map((p,n)=>`**${n+1}.** ${p.discordName} — ${p.name}`).join("\n"):"لا يوجد مشاركون حتى الآن.";
   return new EmbedBuilder().setColor(0x7c3aed).setTitle("🏆 مسابقة")
-    .setDescription(`**وصف المسابقة:**\\n${contest.description}\\n\\n**المدة:** <t:${Math.floor(contest.endsAt/1000)}:R>\\n**تنتهي:** <t:${Math.floor(contest.endsAt/1000)}:F>\\n**الوقت المتبقي:** <t:${Math.floor(contest.endsAt/1000)}:R>\\n**عدد المشاركين:** ${participants.length}\\n\\n**المشاركون:**\\n${names}`)
+    .setDescription(`**وصف المسابقة:**\n${contest.description}\n\n**المدة:** <t:${Math.floor(contest.endsAt/1000)}:R>\n**تنتهي:** <t:${Math.floor(contest.endsAt/1000)}:F>\n**الوقت المتبقي:** <t:${Math.floor(contest.endsAt/1000)}:R>\n**عدد المشاركين:** ${participants.length}\n\n**المشاركون:**\n${names}`)
     .setFooter({text:remaining>0?"اضغط دخول مسابقة وسجّل بياناتك":"انتهت المسابقة"}).setTimestamp();
 }
 async function refreshCompetition(guildId,contestId){
@@ -2041,11 +2041,8 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
       if(i.commandName==="مسابقة"){
         if(!i.guild)return i.reply({content:"استخدم الأمر داخل السيرفر.",ephemeral:true});
         if(!hasAnyRole(i.member,C.competitionCommandRoles))return i.reply({content:"ما عندكش صلاحية استخدام أمر المسابقة. الرتب المسموحة تحددها الإدارة من لوحة الإعدادات.",ephemeral:true});
-        const dm=await i.user.createDM().catch(()=>null);
-        if(!dm)return i.reply({content:"ماقدرتش نرسل لك رسالة خاصة. افتح الخاص مع البوت وجرب مرة ثانية.",ephemeral:true});
         pendingCompetitionSetup.set(i.guildId+":"+i.user.id,{});
-        await dm.send({content:"🏆 **إعداد مسابقة جديدة**\\nاختار وصف المسابقة ومدة المسابقة من الزرين بالأسفل. بعد ما تكمل الاثنين، بتنزل اللوحة تلقائياً في الروم المحدد.",components:competitionSetupButtons(i.guildId)});
-        return i.reply({content:"بعثت لك رسالة خاصة لإعداد المسابقة.",ephemeral:true});
+        return i.reply({content:"🏆 **إعداد مسابقة جديدة**\nاختار وصف المسابقة ومدة المسابقة من الزرين بالأسفل. بعد ما تكمل الاثنين، بتنزل لوحة المسابقة تلقائياً في الروم المحدد.",components:competitionSetupButtons(i.guildId),ephemeral:true});
       }
 
       if(i.commandName==="إعدادات-الإدارة"){
@@ -2519,11 +2516,13 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
         const key=guildId+":"+i.user.id;
         const pending=pendingCompetitionSetup.get(key);
         if(!pending)return i.reply({content:"انتهت جلسة إعداد المسابقة. استخدم /مسابقة من جديد.",ephemeral:true});
-        const raw=i.fields.getTextInputValue("duration").trim().toLowerCase();
-        const match=raw.match(/^(\\d+)\\s*(m|min|د|دقيقة|h|hr|ساعة|d|day|يوم)$/i);
-        if(!match||Number(match[1])<1)return i.reply({content:"اكتب مدة صحيحة مثل 30m أو 2h أو 1d.",ephemeral:true});
+        const raw=i.fields.getTextInputValue("duration").trim().toLowerCase()
+          .replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d))
+          .replace(/\s+/g," ");
+        const match=raw.match(/^(\d+)\s*(m|min|mins|minute|minutes|د|دقيقة|دقائق|h|hr|hrs|hour|hours|ساعة|ساعات|d|day|days|يوم|أيام|ايام)$/i);
+        if(!match||Number(match[1])<1)return i.reply({content:"اكتب المدة بهذا الشكل: 30 دقيقة أو 2 ساعة أو 1 يوم أو 30m أو 2h أو 1d.",ephemeral:true});
         const unit=match[2].toLowerCase();
-        const factor=["m","min","د","دقيقة"].includes(unit)?60000:["h","hr","ساعة"].includes(unit)?3600000:86400000;
+        const factor=["m","min","mins","minute","minutes","د","دقيقة","دقائق"].includes(unit)?60000:["h","hr","hrs","hour","hours","ساعة","ساعات"].includes(unit)?3600000:86400000;
         pending.durationMs=Number(match[1])*factor;
         if(pending.durationMs>30*86400000)return i.reply({content:"أقصى مدة للمسابقة 30 يوم.",ephemeral:true});
         pendingCompetitionSetup.set(key,pending);
@@ -2544,7 +2543,7 @@ client.on("interactionCreate",i=>guildContext.run(i.guildId||null,async()=>{
         contest.participants.push({userId:i.user.id,discordName:i.user.tag,name,gameId,joinedAt:Date.now()});
         save();
         const inbox=await fetchGuildTextChannel(i.guild,contest.inboxId);
-        if(inbox)await inbox.send({embeds:[new EmbedBuilder().setColor(0x22c55e).setTitle("📥 تسجيل مشارك في مسابقة").setDescription("**المسابقة:** "+contest.description+"\\n**العضو:** <@"+i.user.id+">\\n**اسم المشارك:** "+name+"\\n**يوزر أو ID اللعبة:** `"+gameId+"`\\n**Discord:** `"+i.user.tag+"`").setTimestamp()],allowedMentions:{users:[i.user.id]}});
+        if(inbox)await inbox.send({embeds:[new EmbedBuilder().setColor(0x22c55e).setTitle("📥 تسجيل مشارك في مسابقة").setDescription("**المسابقة:** "+contest.description+"\n**العضو:** <@"+i.user.id+">\n**اسم المشارك:** "+name+"\n**يوزر أو ID اللعبة:** `"+gameId+"`\n**Discord:** `"+i.user.tag+"`").setTimestamp()],allowedMentions:{users:[i.user.id]}});
         await refreshCompetition(i.guildId,contestId);
         return i.reply({content:"تم تسجيلك في المسابقة بنجاح 🏆",ephemeral:true});
       }
