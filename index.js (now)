@@ -431,7 +431,7 @@ async function sendConfigPanel(guild,channel){
 }
 function branchesPanelPayload(){
   const payload={
-    content:"**فروعنا**\\nنرحب بكم في فروعنا ومجتمعاتنا، ونسعى دائماً لتقديم تجربة مميزة والتواصل معكم عبر فروعنا الرسمية.\\n\\nاضغط على الزر بالأسفل للتعرّف على فروعنا المتاحة.",
+    content:"**فروعنا**\nنرحب بكم في فروعنا ومجتمعاتنا، ونسعى دائماً لتقديم تجربة مميزة والتواصل معكم عبر فروعنا الرسمية.\n\nاضغط على الزر بالأسفل للتعرّف على فروعنا المتاحة.",
     components:[row(btn("branches_show","عرض فروعنا",ButtonStyle.Primary,"🌐"))]
   };
   if(C.branchesImage)payload.files=[C.branchesImage];
